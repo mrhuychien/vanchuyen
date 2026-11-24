@@ -21,11 +21,14 @@ doc_events = {
 #   - 3 Custom Field app tự đặt (fieldname ASCII): custom_trang_thai_xep / _the_tich_kha_dung / _user.
 #   - 5 Custom Field STAMP thuộc khâu vận chuyển (theo quyết định: vanchuyen tạo & sở hữu khi cài):
 #     custom_chuyến_xe / _lái_xe / _tên_lái_xe / _điện_thoại_lái_xe / _xe — giữ nguyên fieldname có
-#     dấu để không mất dữ liệu + không phải sửa chỗ đọc; định nghĩa tái tạo KHỚP hiện trạng.
+#     dấu để không mất dữ liệu + không phải sửa chỗ đọc; định nghĩa tái tạo KHỚP hiện trạng, TRỪ
+#     _điện_thoại_lái_xe: Data TRƠN, cố ý bỏ `options: Phone` của site cũ — đơn tách 2 chuyến mang
+#     "SĐT1 / SĐT2", để Phone là Lưu đơn chết (docs/verified/sdt_lai_xe_check.py canh).
 #   - 2 Role. - 1 Print Format (Jinja).
 # LƯU Ý: KHÔNG ship các field NGUỒN từ đơn hàng (custom_hình_thức_vận_chuyển, _trạng_thái_vận_chuyển,
 # _tổng_kiện, _thể_tích_lô, _po_, _tỉnh, _ghi_chú_*) — app khác sở hữu; vanchuyen chỉ đọc/ghi runtime.
-# Trước khi deploy nên chạy `bench export-fixtures --app vanchuyen` để lấy đúng định nghĩa canonical.
+# Trước khi deploy nên chạy `bench export-fixtures --app vanchuyen` để lấy đúng định nghĩa canonical
+# — rồi soát diff: site chưa migrate bản này còn `options: Phone` ở field SĐT lái xe, đừng chép ngược về.
 # ---------------------------------------------------------------------------
 fixtures = [
     {

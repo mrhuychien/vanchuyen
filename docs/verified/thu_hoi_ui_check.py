@@ -54,7 +54,10 @@ PNG_1x1 = bytes.fromhex(
 
 
 def chromium_path():
-    for pat in ("/opt/pw-browsers/chromium-*/chrome-linux/chrome",
+    # Bản Chromium mới của Playwright đổi thư mục thành chrome-linux64 — thiếu mẫu đó là cả bộ
+    # kiểm "BỎ QUA" trong im lặng trên máy mới.
+    for pat in ("/opt/pw-browsers/chromium-*/chrome-linux64/chrome",
+                "/opt/pw-browsers/chromium-*/chrome-linux/chrome",
                 "/opt/pw-browsers/chromium/chrome-linux/chrome"):
         hit = sorted(glob.glob(pat))
         if hit:

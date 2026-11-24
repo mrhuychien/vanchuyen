@@ -215,6 +215,10 @@ def _reconcile_one(si):
 		# Link chỉ chứa 1 giá trị → driver của chuyến MỚI NHẤT còn hiệu lực.
 		"custom_lái_xe": latest.lai_xe if latest else "",
 		"custom_tên_lái_xe": " / ".join((t.ten_lai_xe or "") for t in trips),
+		# Chuỗi GỘP "SĐT1 / SĐT2" khi đơn tách nhiều chuyến — nên field này là Data TRƠN, KHÔNG
+		# `options: Phone`: set_value ở đây không qua kiểm tra, nhưng lần kế toán Lưu / Cập nhật
+		# đơn sau đó thì save() so cả chuỗi với regex số điện thoại của Frappe (không "/", tối
+		# đa 20 ký tự) và chết "… is not a valid Phone Number". Xem docs/verified/sdt_lai_xe_check.py.
 		"custom_điện_thoại_lái_xe": " / ".join((t.sdt_lai_xe or "") for t in trips),
 		"custom_xe": " / ".join((t.xe or "") for t in trips),
 	}

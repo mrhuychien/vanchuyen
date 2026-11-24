@@ -95,7 +95,7 @@ Các field sau **đã tồn tại** trên site (fieldname có dấu — dùng ng
 | `custom_chuyến_xe` | Data, in_standard_filter | Reconcile ghi chuỗi tổng hợp `"CX-2026-0012, CX-2026-0015"` hoặc `""` |
 | `custom_lái_xe` | **Link → Driver** | Reconcile ghi **driver của chuyến mới nhất còn hiệu lực** (Link chỉ chứa 1 giá trị) |
 | `custom_tên_lái_xe` | Data | Reconcile ghi tổng hợp `"Hùng / Nam"` |
-| `custom_điện_thoại_lái_xe` | Data | Reconcile ghi tổng hợp tương ứng |
+| `custom_điện_thoại_lái_xe` | Data (TRƠN — không `options: Phone`: chuỗi gộp "SĐT1 / SĐT2" làm Lưu đơn chết) | Reconcile ghi tổng hợp tương ứng |
 | `custom_xe` | Data "Xe (biển số)" | Reconcile ghi tổng hợp biển số |
 | `custom_tổng_kiện` | **Float** | Nguồn tổng kiện của đơn |
 | `custom_hộp_lẻ` | Float | Hiển thị tham khảo |

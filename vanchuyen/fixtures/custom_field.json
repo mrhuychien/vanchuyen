@@ -79,7 +79,6 @@
   "fieldname": "custom_điện_thoại_lái_xe",
   "label": "Điện thoại lái xe",
   "fieldtype": "Data",
-  "options": "Phone",
   "insert_after": "custom_tên_lái_xe",
   "module": "Van Chuyen"
  },
