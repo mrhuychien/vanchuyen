@@ -1,7 +1,8 @@
 // #/nhap-don — NHẬP ĐƠN TỰ ĐỘNG (Điều hành). Port từ trang HTML standalone nhưng:
 //   - Trích xuất Gemini + tra cứu Item + tạo Sales Invoice đi qua server (vanchuyen.api.nhap_don),
 //     KHÔNG để khoá API/logic nghiệp vụ trên trình duyệt.
-//   - pdf.js + jszip lazy-load từ cdnjs; trình duyệt chỉ tách trang Coopmart & render ảnh gửi lên.
+//   - pdf.js + jszip lazy-load từ cdnjs; trình duyệt chỉ tách trang Coopmart & render ảnh gửi lên,
+//     và tách file Lotte nhiều đơn thành PDF con từng đơn (pdf-lib, chỉ tải khi cần).
 import { call, errText } from "../lib/api.js";
 import { escapeHtml } from "../lib/format.js";
 import { showToast } from "../components/toast.js";
@@ -10,6 +11,7 @@ import { showModal, closeModal } from "../components/modal.js";
 const PDFJS_SRC = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
 const PDFJS_WORKER = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 const JSZIP_SRC = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+const PDFLIB_SRC = "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js";
 
 // ── State ────────────────────────────────────────────────────────────────────
 let ROOT = null;
@@ -20,6 +22,7 @@ let currentReviewData = null;
 let currentFileIndex = 0;
 let isAutoCreating = false;
 const pdfCache = new Map();
+const pdfLibCache = new Map();
 
 // ── Lazy libs ────────────────────────────────────────────────────────────────
 function loadScript(src) {
@@ -95,6 +98,7 @@ export async function render({ container }) {
 	filesData = {};
 	isAutoCreating = false;
 	pdfCache.clear();
+	pdfLibCache.clear();
 
 	container.innerHTML = `
 		<div class="vc-view-banner">
@@ -110,7 +114,7 @@ export async function render({ container }) {
 				<input type="file" id="nd-input" multiple accept=".pdf,.zip" style="display:none" />
 				<div class="nd-drop-icon">📤</div>
 				<h3>Kéo &amp; thả hoặc bấm chọn file</h3>
-				<p>Hỗ trợ PDF, ZIP · Coopmart nhiều trang tự tách đơn riêng</p>
+				<p>Hỗ trợ PDF, ZIP · Coopmart, Lotte nhiều trang tự tách đơn riêng</p>
 				<div class="nd-retailers">
 					${["🛒 Lotte", "🏪 WinMart", "🏬 Emart", "🏢 BRG", "💫 Mega Market", "🌟 BigC", "🎯 Coopmart", "🔷 AEON"]
 						.map((r) => `<span class="nd-retailer">${r}</span>`)
@@ -198,36 +202,150 @@ async function pdfDoc(file) {
 	return doc;
 }
 
-async function isCoopmart(file) {
-	try {
-		const doc = await pdfDoc(file);
-		const page = await doc.getPage(1);
-		const tc = await page.getTextContent();
-		const text = tc.items.map((i) => i.str).join(" ");
-		return text.includes("Co.opMart") || text.includes("POM343") || text.includes("JDA Software");
-	} catch (e) {
-		return false;
+// Chữ của 1 trang (pdf.js), gộp khoảng trắng.
+async function pageText(doc, p) {
+	const page = await doc.getPage(p);
+	const tc = await page.getTextContent();
+	return tc.items.map((i) => i.str).join(" ").replace(/\s+/g, " ");
+}
+
+function isCoopText(text) {
+	return text.includes("Co.opMart") || text.includes("POM343") || text.includes("JDA Software");
+}
+
+// ── Lotte: một file nhiều đơn, đơn dài sang trang sau ───────────────────────
+//
+// File tải từ cổng nhà cung cấp Lotte (splyord_prtPdfDownloadMulti.pdf) gom
+// MỌI đơn đã chọn vào MỘT file: mỗi đơn một "Ord sheet"; đơn dài sang trang
+// sau thì trang sau LẶP LẠI phần đầu phiếu (cùng "Ord slip no"), có khi chỉ
+// còn mỗi dòng "Tot". Gửi nguyên file cho Gemini là chỉ ra MỘT đơn — các đơn
+// còn lại mất im lặng.
+// Nên tách: các trang LIỀN NHAU cùng số đơn là MỘT đơn → một PDF con → một lần
+// đọc, y như file Lotte một đơn trước nay.
+//
+// pdf.js KHÔNG trả nhãn "Ord slip no" sát giá trị (giá trị nằm sau tên cửa
+// hàng), nên nhận số đơn theo DẠNG SỐ: "261126-01001-00182" (mẫu 11/2026),
+// "260915-01006-1-0052" (mẫu cũ). Mã hàng "1-226751-000" và MST
+// "0304741634-008" không khớp dạng này.
+const LOTTE_SLIP_RE = /\b\d{6}-\d{5}-(?:\d{5}|\d-\d{4})\b/;
+
+function isLotteText(text) {
+	return /Ord\s*slip\s*no/i.test(text) && /LOTTE|\b007466\b/i.test(text);
+}
+
+// Kỳ vọng ĐỌC TỪ CHỮ TRONG PDF — để ĐỐI CHIẾU với bản Gemini đọc, không thay nó:
+//   rows     số dòng hàng (mỗi dòng đúng một "Prod cd" dạng 1-226751-000)
+//   barcodes các "Sale cd" 13 số
+//   tongSl   tổng "Ord qty" ở dòng Tot (null nếu không đọc được)
+function lotteKyVong(text) {
+	const tot = text.match(/Tot Tot add tax Sply amt Tot [\d,.]+ [\d,.]+ [\d,.]+ ([\d,.]+) [\d,.]+/);
+	return {
+		rows: (text.match(/\b\d-\d{6}-\d{3}\b/g) || []).length,
+		barcodes: text.match(/\b\d{13}\b/g) || [],
+		tongSl: tot ? parseFloat(tot[1].replace(/,/g, "")) : null,
+	};
+}
+
+// texts[i] = chữ trang i+1. Trả các đơn theo thứ tự in. Trang không đọc ra số
+// đơn, hoặc cùng số đơn với trang NGAY TRƯỚC, là trang nối của đơn đó.
+// Cùng số đơn mà KHÔNG liền trang thì để thành đơn riêng: server chặn trùng
+// (khách, số PO) sẽ báo — gộp lại là hai bản in của một đơn thành gấp đôi số lượng.
+function lotteDonTuTrang(texts) {
+	const don = [];
+	texts.forEach((t, i) => {
+		const slip = (t.match(LOTTE_SLIP_RE) || [""])[0];
+		const cuoi = don[don.length - 1];
+		if (cuoi && (!slip || slip === cuoi.slip)) {
+			cuoi.pages.push(i + 1);
+			cuoi.text += " " + t;
+		} else {
+			don.push({ slip, pages: [i + 1], text: t });
+		}
+	});
+	return don.map((d) => ({ slip: d.slip, pages: d.pages, kyVong: lotteKyVong(d.text) }));
+}
+
+// Đối chiếu dòng hàng ĐÃ CHUẨN HOÁ (normalizeItems) với kỳ vọng. "" = khớp.
+function doiChieuLotte(kv, items) {
+	if (!kv || !kv.rows) return "";
+	const lech = [];
+	if (items.length !== kv.rows) lech.push(`phiếu có ${kv.rows} dòng hàng, bản đọc ra ${items.length} dòng`);
+	if (kv.barcodes.length === kv.rows) {
+		const con = {};
+		kv.barcodes.forEach((b) => {
+			con[b] = (con[b] || 0) + 1;
+		});
+		const la = [];
+		items.forEach((it) => {
+			const b = String(it.itemId || "").trim();
+			if (con[b]) con[b] -= 1;
+			else la.push(b || "(trống)");
+		});
+		const thieu = Object.keys(con).filter((b) => con[b] > 0);
+		if (thieu.length) lech.push(`thiếu mã ${thieu.join(", ")}`);
+		if (la.length) lech.push(`mã không có trên phiếu ${la.join(", ")}`);
 	}
+	if (kv.tongSl !== null && kv.tongSl !== undefined) {
+		const tong = items.reduce((s, it) => s + (parseFloat(it.qty) || 0), 0);
+		if (Math.abs(tong - kv.tongSl) > 1e-6) lech.push(`tổng SL đặt trên phiếu ${kv.tongSl}, bản đọc ra ${tong}`);
+	}
+	return lech.join("; ");
+}
+
+// PDF con chỉ gồm các trang của MỘT đơn (pdf-lib, chỉ tải khi gặp file Lotte nhiều đơn).
+async function subPdfBase64(file, pages) {
+	if (!window.PDFLib) await loadScript(PDFLIB_SRC);
+	const key = `${file.name}_${file.size}`;
+	let src = pdfLibCache.get(key);
+	if (!src) {
+		src = await window.PDFLib.PDFDocument.load(await file.arrayBuffer());
+		pdfLibCache.set(key, src);
+	}
+	const out = await window.PDFLib.PDFDocument.create();
+	const copied = await out.copyPages(src, pages.map((p) => p - 1));
+	copied.forEach((pg) => out.addPage(pg));
+	return out.saveAsBase64();
 }
 
 async function addPdfFile(file, name) {
-	const coop = await isCoopmart(file);
-	if (coop) {
-		let numPages = 1;
-		try {
-			numPages = (await pdfDoc(file)).numPages;
-		} catch (e) {
-			/* keep 1 */
-		}
+	let doc = null;
+	let first = "";
+	try {
+		doc = await pdfDoc(file);
+		first = await pageText(doc, 1);
+	} catch (e) {
+		/* không đọc được chữ: gửi nguyên file như cũ, lỗi (nếu có) báo ở bước đọc */
+	}
+	if (isCoopText(first)) {
+		const numPages = (doc && doc.numPages) || 1;
 		for (let p = 1; p <= numPages; p++) {
 			const displayName = numPages > 1 ? `${name} (Trang ${p}/${numPages})` : name;
 			filesQueue.push({ file, pageNum: p, totalPages: numPages, displayName, isCoopmart: true });
 			filesData[filesQueue.length - 1] = { displayName, status: "pending" };
 		}
-	} else {
-		filesQueue.push({ file, pageNum: null, totalPages: 1, displayName: name, isCoopmart: false });
-		filesData[filesQueue.length - 1] = { displayName: name, status: "pending" };
+		return;
 	}
+	if (doc && isLotteText(first)) {
+		const texts = [first];
+		for (let p = 2; p <= doc.numPages; p++) texts.push(await pageText(doc, p));
+		const ds = lotteDonTuTrang(texts);
+		const motDon = ds.length === 1;
+		ds.forEach((d, k) => {
+			const trang = d.pages.length > 1
+				? `trang ${d.pages[0]}–${d.pages[d.pages.length - 1]}`
+				: `trang ${d.pages[0]}`;
+			const displayName = motDon ? name : `${name} · ${d.slip || "đơn " + (k + 1)} (${trang})`;
+			// Một đơn (kể cả dài nhiều trang): gửi nguyên file như trước — `pages: null`.
+			filesQueue.push({
+				file, pageNum: null, totalPages: motDon ? 1 : doc.numPages, pages: motDon ? null : d.pages,
+				displayName, isCoopmart: false, lotte: { slip: d.slip, kyVong: d.kyVong },
+			});
+			filesData[filesQueue.length - 1] = { displayName, status: "pending" };
+		});
+		return;
+	}
+	filesQueue.push({ file, pageNum: null, totalPages: 1, displayName: name, isCoopmart: false });
+	filesData[filesQueue.length - 1] = { displayName: name, status: "pending" };
 }
 
 function renderFilesList() {
@@ -306,6 +424,10 @@ async function handleFileClick(index) {
 			if (currentReviewFile.pageNum !== null && currentReviewFile.totalPages > 1) {
 				b64 = await renderPageBase64(currentReviewFile.file, currentReviewFile.pageNum);
 				mime = "image/png";
+			} else if (currentReviewFile.pages) {
+				// Một đơn trong file Lotte nhiều đơn: chỉ gửi ĐÚNG các trang của đơn đó.
+				b64 = await subPdfBase64(currentReviewFile.file, currentReviewFile.pages);
+				mime = "application/pdf";
 			} else {
 				b64 = await fileToBase64(currentReviewFile.file);
 				mime = "application/pdf";
@@ -481,8 +603,15 @@ function openReviewModal(data) {
 	const canhBao = thieuMa
 		? `<div class="nd-warn">⚠ ${thieuMa}/${items.length} dòng KHÔNG đọc được mã từ phiếu — kiểm lại mẫu phiếu hoặc điền tay trước khi tạo đơn.</div>`
 		: "";
+	// Lotte: đối chiếu với chữ trong chính file PDF (số dòng, mã, tổng SL đặt) —
+	// đơn nhiều trang mà Gemini sót một dòng thì lộ ra ở đây, không lặng lẽ thành hóa đơn thiếu hàng.
+	const lotte = currentReviewFile && currentReviewFile.lotte;
+	const lech = doiChieuLotte(lotte && lotte.kyVong, items);
+	const canhBaoLotte = lech
+		? `<div class="nd-warn">⚠ Theo chữ trong PDF${lotte.slip ? ` (đơn ${escapeHtml(lotte.slip)})` : ""}: ${escapeHtml(lech)}. Kiểm lại trước khi tạo đơn.</div>`
+		: "";
 	const body = `
-		${canhBao}
+		${canhBao}${canhBaoLotte}
 		<div class="nd-modal-form">
 			<div class="vc-field"><label>Khách hàng *</label><input class="vc-input" id="nd-r-customer" value="${escapeHtml(custCanon)}"></div>
 			<div class="vc-field"><label>Số PO *</label><input class="vc-input" id="nd-r-po" value="${escapeHtml(data.so_po || "")}"></div>
@@ -505,6 +634,7 @@ function openReviewModal(data) {
 
 	const content = showModal({ title: "📝 Kiểm tra đơn hàng", body, footer });
 	if (!content) return;
+	content.dataset.lech = lech ? "1" : "";
 	const tbody = content.querySelector("#nd-it-body");
 	const refreshCount = () => {
 		content.querySelector("#nd-it-count").textContent = tbody.querySelectorAll("tr").length;
@@ -647,6 +777,13 @@ async function continueAutoCreate() {
 	openReviewModal(currentReviewData);
 	await new Promise((r) => setTimeout(r, 300));
 	const content = document.querySelector("#vc-modal-mount .vc-modal-content");
+	// Đơn lệch với chữ trong PDF: DỪNG loạt ở đây cho người xem — tạo loạt là
+	// không ai nhìn modal, cảnh báo sẽ trôi qua thành hóa đơn thiếu/thừa hàng.
+	if (content && content.dataset.lech === "1") {
+		isAutoCreating = false;
+		showToast("⏸ Dừng tạo loạt: đơn này lệch với PDF — kiểm lại, rồi bấm Tạo đơn hoặc Tạo đơn loạt để đi tiếp", "warning");
+		return;
+	}
 	if (content) await createInvoice(content);
 }
 

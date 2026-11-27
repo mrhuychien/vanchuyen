@@ -137,6 +137,12 @@ NHẬN DIỆN: Có "Ven cd 007466" hoặc "LOTTE MART" hoặc "Ord slip no"
 
 LƯU Ý: KHÔNG lấy cột "Uom" làm ou_qty!
 
+QUAN TRỌNG - LOTTE NHIỀU TRANG:
+Các trang cùng "Ord slip no" là MỘT đơn — gộp dòng hàng của TẤT CẢ các trang.
+Trang chỉ lặp lại phần đầu phiếu và dòng "Tot" (không có dòng hàng) là trang
+nối, không thêm gì. Mỗi dòng hàng có đúng một "Prod cd" (dạng 1-226751-000):
+không bỏ sót, không lấy trùng dòng.
+
 ---
 
 OUTPUT:
@@ -173,7 +179,8 @@ def _fix_barcode(bc):
 # ── Gemini ───────────────────────────────────────────────────────────────────
 @frappe.whitelist()
 def extract_order(data_b64, mime_type="application/pdf"):
-	"""Gọi Gemini trích xuất 1 đơn (1 file PDF hoặc 1 ảnh trang Coopmart). Trả về dict đã parse.
+	"""Gọi Gemini trích xuất 1 đơn (1 file PDF, PDF con của 1 đơn trong file Lotte nhiều đơn,
+	hoặc 1 ảnh trang Coopmart). Trả về dict đã parse.
 	Khoá API đọc từ site_config, KHÔNG lộ ra trình duyệt."""
 	_require_si_write()
 	api_key = frappe.conf.get("gemini_api_key")
