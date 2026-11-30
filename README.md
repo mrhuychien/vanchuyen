@@ -21,6 +21,12 @@ Build theo **kiểu NPP** (phương pháp nextcode + skills `frappe-*`). Brief �
   lịch thay dầu (km và/hoặc tháng), nhật ký bảo dưỡng & sửa chữa (DocType `Nhat Ky Xe`), xe ngừng sử dụng
   (bán / nằm gara). Chỉ **xe tải còn sử dụng** hiện ở Xếp chuyến. Thiết kế + nghiệm thu:
   [`docs/quan-ly-xe.md`](docs/quan-ly-xe.md).
+- **SX theo đơn** (`/vc#/sx-theo-don`, vai trò Điều hành): cộng mặt hàng của các hóa đơn **NHÁP** đã tick
+  ô `custom_cộng_đơn` (trường Check trên Sales Invoice do site tự tạo — app không ship; thiếu thì màn báo
+  cách tạo) — theo ngày đơn, theo khách hàng hoặc theo các đơn tick chọn — rồi xuất Excel / in phiếu
+  "PHIẾU SẢN XUẤT THEO ĐƠN" cho tổ sản xuất. Chỉ đọc, không ghi gì vào hóa đơn. Quy đổi thùng / hộp lẻ
+  cùng luật "Đơn tổng" của màn Điều hành, trừ 2 chỗ cố ý: ĐVT lạ (Cái, Gói…) để riêng cột "ĐVT khác"
+  (Đơn tổng tính thành thùng), thùng lẻ khi mặt hàng chưa có quy cách giữ nguyên (Đơn tổng bỏ phần lẻ).
 
 Quy tắc vàng của tách đơn: *phần còn lại KHÔNG phải là một record — nó là phép trừ.*
 Không bao giờ clone/tách Sales Invoice.
@@ -87,6 +93,9 @@ python3 docs/verified/thu_hoi_check.py       # lô thu hồi: đúng điểm c�
 python3 docs/verified/thu_hoi_ui_check.py    # màn thu hồi trong Chromium (cần pip install playwright)
 python3 docs/verified/quan_ly_xe_check.py    # lịch đăng kiểm/thay dầu + lọc xe tải còn dùng ở Xếp chuyến
 python3 docs/verified/nav_nhom_check.py      # menu ngang: nhóm Đội xe thu/mở, nhớ trạng thái (Chromium)
+python3 docs/verified/sx_theo_don_check.py   # SX theo đơn: đúng đơn nháp đã tick, quy đổi khớp Đơn tổng, Excel/phiếu
+python3 docs/verified/sx_theo_don_ui_check.py        # màn SX theo đơn trong Chromium
+python3 docs/verified/sx_theo_don_mutation_check.py  # thử phá 38 chỗ — mỗi chỗ phải làm bộ kiểm ĐỎ
 ```
 
 `docs/verified/` là bộ kiểm chạy độc lập bằng bộ giả `frappe`: mỗi script mở đầu

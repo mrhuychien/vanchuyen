@@ -4,7 +4,7 @@ import { escapeHtml } from "./lib/format.js";
 import { skeleton } from "./lib/dom.js";
 
 // Build marker (Luật vàng #2): so với VC_CONTEXT.shellBuild để phát hiện shell cũ do cache.
-const BUILD = "2026-10-17-p6-nav1";
+const BUILD = "2026-11-30-p7-sx1";
 window.APP = { build: BUILD };
 
 const CTX = window.VC_CONTEXT || {};
@@ -25,6 +25,8 @@ const ROUTES = [
 	{ path: "/tong-quan", module: "./views/tong-quan.js", label: "Tổng quan", icon: "fa-chart-line", roles: ["dieu_hanh"] },
 	{ path: "/dieu-phoi", module: "./views/dieu-phoi.js", label: "Điều hành", icon: "fa-clipboard-list", roles: ["dieu_hanh"] },
 	{ path: "/nhap-don", module: "./views/nhap-don.js", label: "Nhập đơn", icon: "fa-file-invoice", roles: ["dieu_hanh"] },
+	// SX theo đơn: cộng hàng các đơn NHÁP đã tick "Cộng đơn" → Excel / phiếu in cho tổ sản xuất.
+	{ path: "/sx-theo-don", module: "./views/sx-theo-don.js", label: "SX theo đơn", icon: "fa-industry", roles: ["dieu_hanh"] },
 	{ path: "/tra-cuoc", module: "./views/tra-cuoc.js", label: "Trả cước", icon: "fa-money-bill-wave", roles: ["dieu_hanh"] },
 	{ path: "/su-co", module: "./views/su-co.js", label: "Sự cố", icon: "fa-triangle-exclamation", roles: ["dieu_hanh"] },
 	// Quản lý xe: cùng một module cho danh sách + chi tiết (params.id).

@@ -249,6 +249,15 @@
 		display: none !important;
 	}
 }
+/* 768–1023px (máy tính bảng dọc, cửa sổ hẹp): hàng trên của người Điều hành có 7 viên thuốc
+   (thêm "SX theo đơn"), kèm icon thì không vừa thanh ở 820px — bỏ icon trong viên thuốc ở
+   khoảng này, nhãn chữ giữ nguyên, hàng trên vẫn VỪA thanh. Hẹp hơn nữa thì cuộn ngang như cũ. */
+@media (min-width: 768px) and (max-width: 1023px) {
+	.vc-desktop-nav a > .fas,
+	.vc-nav-group-btn > .fas:not(.vc-nav-caret) {
+		display: none;
+	}
+}
 
 /* ── Card & khối ───────────────────────────────────────────────────────────── */
 .vc-card {

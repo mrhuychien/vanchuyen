@@ -10,15 +10,16 @@ NHỮNG ĐIỀU MENU HỨA
 ════════════════════════════════════════════════════════════════════════════
 
 1. **Gom 5 màn đội xe vào "Đội xe"**: Xếp chuyến, Tài khoản, Chuyến của tôi, Quản lý xe,
-   Trả cước — đúng thứ tự đó; các mục khác (Tổng quan, Điều hành, Nhập đơn, Sự cố, Thu
-   hồi) vẫn nằm ngoài nhóm.
+   Trả cước — đúng thứ tự đó; các mục khác (Tổng quan, Điều hành, Nhập đơn, SX theo đơn,
+   Sự cố, Thu hồi) vẫn nằm ngoài nhóm.
 2. **Mặc định THU LẠI.** Bấm thì mở rộng / bấm lại thì thu; trạng thái nhớ qua lần tải lại
    (theo từng máy). Trình duyệt chặn lưu trữ thì vẫn chạy, chỉ là không nhớ.
 3. **Đang ở màn con mà nhóm thu lại → nút nhóm sáng** (biết mình đang ở đâu).
 4. **Người chỉ thấy một mục của nhóm** (lái xe: "Chuyến của tôi") thì hiện thẳng mục đó,
    không bắt bấm mở nhóm.
 5. **Mở nhóm = thêm HÀNG THỨ HAI dưới header** (5 mục con), hàng trên giữ nguyên độ dài nên
-   không bao giờ tràn ở 1280 / 1024 / 820px; nội dung lùi xuống theo, không bị header che.
+   không bao giờ tràn ở 1280 / 1024 / 820px (768–1023px: viên thuốc bỏ icon, giữ nhãn — 7
+   viên kèm icon không vừa 820px); nội dung lùi xuống theo, không bị header che.
    Cửa sổ hẹp mà menu vẫn dài: cuộn ngang trong thanh (lăn chuột cũng cuộn), viên thuốc không
    bẻ chữ 2 dòng, nút làm mới / tài khoản luôn trong màn hình.
 6. Thanh dưới trên điện thoại giữ nguyên (không nhóm). Không lỗi JS.
@@ -41,7 +42,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from thu_hoi_ui_check import build_page_parts, chromium_path, make_handler  # noqa: E402
 
 NHOM = ["Xếp chuyến", "Tài khoản", "Chuyến của tôi", "Quản lý xe", "Trả cước"]
-NGOAI = ["Tổng quan", "Điều hành", "Nhập đơn", "Sự cố", "Thu hồi"]
+NGOAI = ["Tổng quan", "Điều hành", "Nhập đơn", "SX theo đơn", "Sự cố", "Thu hồi"]
 DU_VAI_TRO = {"user": "ad@x", "full_name": "Quản trị", "is_dieu_hanh": True, "is_dieu_phoi": True,
               "is_lai_xe": True, "is_admin": True, "assetVersion": "1"}
 LAI_XE = {"user": "lx@x", "full_name": "Hùng", "is_lai_xe": True, "driver_name": "DRV-A", "assetVersion": "1"}
@@ -58,6 +59,7 @@ DOC_JS = """(() => {
     trong_nhom: [...document.querySelectorAll('#vc-nhom-doi_xe a')].map((a) => a.textContent.trim()),
     hien_trong_nhom: [...document.querySelectorAll('#vc-nhom-doi_xe a')].filter(hien).length,
     ngoai_nhom: [...document.querySelectorAll('.vc-desktop-nav > a')].map((a) => a.textContent.trim()),
+    icon_hien: [...document.querySelectorAll('.vc-desktop-nav > a > .fas')].filter(hien).length,
     cao: Math.max(0, ...pills.map((e) => e.getBoundingClientRect().height)),
     nav: [nav.scrollWidth, nav.clientWidth],
     header: hd.getBoundingClientRect().height,
@@ -115,7 +117,7 @@ def run(pw, exe, root, shots, ok, bad):
     d = p.evaluate(DOC_JS)
     expect("bấm 'Đội xe' -> mở rộng, hiện đủ 5 mục", d["mo"] == "true" and d["hien_trong_nhom"] == 5)
     expect("mở: 5 mục thành HÀNG THỨ HAI, header cao thêm, nội dung lùi xuống không bị che",
-           abs(d["header"] - 104) < 1 and d["noi_dung_top"] >= d["header"] and len(d["ngoai_nhom"]) == 5,
+           abs(d["header"] - 104) < 1 and d["noi_dung_top"] >= d["header"] and len(d["ngoai_nhom"]) == len(NGOAI),
            f"header {d['header']:.0f}px, nội dung từ {d['noi_dung_top']:.0f}px")
     expect("mở xong thì nhớ (localStorage = 1)", d["luu"] == "1", str(d["luu"]))
     p.click("#vc-account")
@@ -159,6 +161,9 @@ def run(pw, exe, root, shots, ok, bad):
         expect(f"{w}px, nhóm mở: hàng trên VỪA thanh (không cuộn, không cắt), viên thuốc 1 dòng, tài khoản trong màn hình",
                d["mo"] == "true" and d["nav"][0] <= d["nav"][1] and d["cao"] <= 40 and d["acc_phai"] <= d["rong"],
                f"menu {d['nav']}, cao {d['cao']:.0f}px, tài khoản tới {d['acc_phai']:.0f}/{d['rong']}px")
+        icon_dung = d["icon_hien"] == (0 if w < 1024 else len(NGOAI))
+        expect(f"{w}px: " + ("viên thuốc bỏ icon, nhãn chữ còn đủ" if w < 1024 else "viên thuốc còn icon"),
+               icon_dung and d["ngoai_nhom"] == NGOAI, f"icon hiện {d['icon_hien']}, nhãn {d['ngoai_nhom']}")
         if shots:
             p.screenshot(path=os.path.join(shots, f"nav_mo_{w}.png"))
         c.close()
@@ -198,8 +203,8 @@ def run(pw, exe, root, shots, ok, bad):
     c = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     c, p = trang(DU_VAI_TRO, ctx_moi=c)
     duoi = [x.strip() for x in p.eval_on_selector_all("#vc-bottom-nav .vc-nav-item", "els => els.map((e) => e.textContent)")]
-    expect("điện thoại: thanh dưới giữ nguyên đủ 10 mục, không nhóm",
-           len(duoi) == 10 and all(x in duoi for x in NHOM + NGOAI) and not p.is_visible(".vc-nav-group-btn"), str(duoi))
+    expect(f"điện thoại: thanh dưới giữ nguyên đủ {len(NHOM) + len(NGOAI)} mục, không nhóm",
+           len(duoi) == len(NHOM) + len(NGOAI) and all(x in duoi for x in NHOM + NGOAI) and not p.is_visible(".vc-nav-group-btn"), str(duoi))
     c.close()
 
     expect("không lỗi JS trên trang", not errs, " | ".join(errs))
