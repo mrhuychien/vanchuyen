@@ -24,7 +24,9 @@ Build theo **kiểu NPP** (phương pháp nextcode + skills `frappe-*`). Brief �
 - **SX theo đơn** (`/vc#/sx-theo-don`, vai trò Điều hành): cộng mặt hàng của các hóa đơn **NHÁP** đã tick
   ô `custom_cộng_đơn` (trường Check trên Sales Invoice do site tự tạo — app không ship; thiếu thì màn báo
   cách tạo) — theo ngày đơn, theo khách hàng hoặc theo các đơn tick chọn — rồi xuất Excel / in phiếu
-  "PHIẾU SẢN XUẤT THEO ĐƠN" cho tổ sản xuất. Chỉ đọc, không ghi gì vào hóa đơn. Quy đổi thùng / hộp lẻ
+  tổng "PHIẾU SẢN XUẤT THEO ĐƠN" cho tổ sản xuất, và **in chi tiết từng đơn** của đúng phiếu tổng đó
+  (mỗi đơn một khối: khách, PO, nơi giao, SL đặt theo ĐVT gốc → thùng / lẻ hộp; tuỳ chọn mỗi đơn
+  một trang, nhớ theo máy). Chỉ đọc, không ghi gì vào hóa đơn. Quy đổi thùng / hộp lẻ
   cùng luật "Đơn tổng" của màn Điều hành, trừ 2 chỗ cố ý: ĐVT lạ (Cái, Gói…) để riêng cột "ĐVT khác"
   (Đơn tổng tính thành thùng), thùng lẻ khi mặt hàng chưa có quy cách giữ nguyên (Đơn tổng bỏ phần lẻ).
 
@@ -95,7 +97,7 @@ python3 docs/verified/quan_ly_xe_check.py    # lịch đăng kiểm/thay dầu +
 python3 docs/verified/nav_nhom_check.py      # menu ngang: nhóm Đội xe thu/mở, nhớ trạng thái (Chromium)
 python3 docs/verified/sx_theo_don_check.py   # SX theo đơn: đúng đơn nháp đã tick, quy đổi khớp Đơn tổng, Excel/phiếu
 python3 docs/verified/sx_theo_don_ui_check.py        # màn SX theo đơn trong Chromium
-python3 docs/verified/sx_theo_don_mutation_check.py  # thử phá 38 chỗ — mỗi chỗ phải làm bộ kiểm ĐỎ
+python3 docs/verified/sx_theo_don_mutation_check.py  # thử phá từng chốt — mỗi chỗ phải làm bộ kiểm ĐỎ
 ```
 
 `docs/verified/` là bộ kiểm chạy độc lập bằng bộ giả `frappe`: mỗi script mở đầu

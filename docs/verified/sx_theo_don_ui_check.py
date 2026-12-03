@@ -21,7 +21,9 @@ NHỮNG ĐIỀU MÀN HÌNH HỨA
 4. Lọc ngày gửi đúng tham số lên server; đơn đã tick mà không còn trong danh sách mới
    thì bỏ tick.
 5. Xuất Excel: thư viện chỉ tải KHI BẤM; 3 sheet, đúng tên file theo kiểu cộng.
-   In phiếu: phiếu đúng tiêu đề, kiểu cộng, số đơn.
+   In phiếu tổng: phiếu đúng tiêu đề, kiểu cộng, số đơn. In chi tiết đơn: đúng các đơn của
+   phiếu tổng, mỗi đơn một khối; "Mỗi đơn 1 trang" thì đơn thứ hai trở đi sang trang mới, và
+   lựa chọn đó nhớ qua lần tải lại; tên khách / PO có HTML in nguyên văn.
 6. Lỗi server / không có đơn / quá giới hạn: nói rõ, không vỡ màn.
 7. Đổi ngày khi lượt trước còn đang tải: kết quả CŨ không đè kết quả mới. Rời màn khi
    đang tải: không vẽ đè lên màn khác, không lỗi.
@@ -132,6 +134,14 @@ DOC_JS = """(() => {
 })()"""
 
 
+# Khung in của "In chi tiết đơn": các khối đơn, có ngắt trang trước mỗi khối không.
+CT_JS = """(() => { const f = document.getElementById('sx-print-frame'); if (!f) return null;
+  const d = f.contentDocument, ct = [...d.querySelectorAll('.ct')];
+  return { text: d.body.innerText, mot_trang: d.body.classList.contains('mot-trang'),
+    khoi: ct.map((k) => k.querySelector('.ct-hd b').textContent.trim()),
+    ngat: ct.map((k) => d.defaultView.getComputedStyle(k).breakBefore) }; })()"""
+
+
 def _bo_qua(msg):
     print("=" * 82)
     print("SX THEO ĐƠN (vanchuyen) — MÀN HÌNH THẬT TRONG CHROMIUM")
@@ -233,6 +243,10 @@ def run(pw, exe, root, shots, ok, bad):
     p.wait_for_timeout(300)
     expect("chưa chọn đơn mà bấm Excel: không xuất, không tải thư viện",
            p.evaluate("window.__xlsx") is None and not cdn and "Chưa chọn đơn nào" in (p.text_content("body") or ""))
+    p.click("#sx-in-ct")
+    p.wait_for_timeout(400)
+    expect("chưa chọn đơn mà bấm 'In chi tiết đơn': không in, không mở khung in",
+           not p.evaluate("window.__da_in") and p.query_selector("#sx-print-frame") is None)
     p.check('.sx-check[data-n="HD-0001"]')
     p.check('.sx-check[data-n="HD-0003"]')
     d = doc(p)
@@ -262,12 +276,38 @@ def run(pw, exe, root, shots, ok, bad):
            bool(phieu) and "PHIẾU SẢN XUẤT THEO ĐƠN" in phieu and "Theo đơn chọn · 2 đơn" in phieu
            and "Danh sách đơn đã cộng (2)" in phieu and "Phụ trách sản xuất" in phieu, (phieu or "")[:160])
     expect("In phiếu: gọi hộp thoại in đúng một lần", p.evaluate("window.__da_in") == 1, str(p.evaluate("window.__da_in")))
+    expect("hai nút in: 'In phiếu tổng' và 'In chi tiết đơn'",
+           (p.text_content("#sx-in") or "").strip() == "In phiếu tổng"
+           and (p.text_content("#sx-in-ct") or "").strip() == "In chi tiết đơn")
+    p.click("#sx-in-ct")
+    p.wait_for_timeout(700)
+    ct = p.evaluate(CT_JS)
+    expect("In chi tiết đơn: đúng 2 đơn đã chọn, mỗi đơn một khối có cột SL đặt",
+           bool(ct) and ct["khoi"] == ["Đơn 1/2 · HD-0001", "Đơn 2/2 · HD-0003"] and "CHI TIẾT TỪNG ĐƠN" in ct["text"]
+           and "Theo đơn chọn · 2 đơn" in ct["text"] and "SL đặt" in ct["text"] and "HD-0002" not in ct["text"],
+           str(ct and ct["khoi"]))
+    expect("In chi tiết đơn: mặc định in liền (không ngắt trang mỗi đơn), mở hộp thoại in",
+           bool(ct) and not ct["mot_trang"] and ct["ngat"] == ["auto", "auto"] and p.evaluate("window.__da_in") == 2,
+           str(ct and ct["ngat"]))
+    p.check("#sx-mot-trang")
+    p.click("#sx-in-ct")
+    p.wait_for_timeout(700)
+    ct = p.evaluate(CT_JS)
+    expect("tick 'Mỗi đơn 1 trang': đơn thứ hai sang trang mới",
+           bool(ct) and ct["mot_trang"] and ct["ngat"] == ["auto", "page"] and p.evaluate("window.__da_in") == 3,
+           str(ct and ct["ngat"]))
 
     # 3b. Chọn tất cả / bỏ chọn
     p.click("#sx-chon-het")
     d = doc(p)
     expect("'Chọn tất cả': tick đủ 4 đơn, nút đổi thành 'Bỏ chọn tất cả', chip (4)",
            len(d["da_tick"]) == 4 and d["nut_chon"] == "Bỏ chọn tất cả" and d["chips"][2] == "Theo đơn chọn (4)", str(d["da_tick"]))
+    p.click("#sx-in-ct")
+    p.wait_for_timeout(700)
+    ct = p.evaluate(CT_JS)
+    expect("In chi tiết 4 đơn: tên khách / PO có thẻ HTML in NGUYÊN VĂN",
+           bool(ct) and len(ct["khoi"]) == 4 and "<b>Siêu thị X</b>" in ct["text"] and "<i>PO-4</i>" in ct["text"],
+           str(ct and ct["khoi"]))
     p.click("#sx-chon-het")
     d = doc(p)
     expect("bấm lại: bỏ tick hết, nút về 'Chọn tất cả'", not d["da_tick"] and d["nut_chon"] == "Chọn tất cả")
@@ -284,6 +324,9 @@ def run(pw, exe, root, shots, ok, bad):
            d["da_tick"] == ["HD-0003"] and d["chips"][2] == "Theo đơn chọn (1)", str(d["da_tick"]))
     sw = d["cuon_ngang"]
     expect("máy tính 1280: trang không cuộn ngang", sw[0] <= sw[1], str(sw))
+    p.reload()
+    p.wait_for_timeout(700)
+    expect("tải lại trang: 'Mỗi đơn 1 trang' vẫn tick (nhớ theo máy)", p.is_checked("#sx-mot-trang"))
     c.close()
 
     # 8. Điện thoại

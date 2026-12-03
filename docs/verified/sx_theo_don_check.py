@@ -18,6 +18,8 @@ CÁI GÌ SAI THÌ XƯỞNG LÀM SAI HÀNG
   3. Gom nhóm: theo ngày (tăng dần), theo khách hàng, theo các đơn chọn;
      tổng cộng khi có từ hai nhóm.
   4. Excel + phiếu in mang đúng con số đó, thoát HTML tên hàng/khách.
+     In chi tiết từng đơn: ĐÚNG các đơn của phiếu tổng, cùng luật quy đổi, cột
+     SL đặt theo ĐVT gốc (HỘP / NFD / trống gộp đúng), dòng cuối khớp phiếu tổng.
   5. Server CHỈ ĐỌC, có chốt quyền; quá giới hạn thì báo (bi_cat), không
      lặng lẽ cộng thiếu.
   6. Tab có trong shell cho Điều hành; BUILD khớp SHELL_BUILD.
@@ -375,6 +377,50 @@ def main():
           and "TỔNG CỘNG · 3 đơn" in h)
     check("phiếu in: thoát HTML tên hàng ('Chocopie <360g>')", "Chocopie &lt;360g&gt;" in h and "<360g>" not in h)
     check("phiếu in: danh sách đơn đã cộng kèm Số PO", "Danh sách đơn đã cộng (3)" in h and ">P3<" in h)
+
+    # ── 4b. Chi tiết từng đơn ─────────────────────────────────────────
+    muc("4b. In chi tiết từng đơn: đúng các đơn của phiếu tổng, cùng luật quy đổi, SL đặt đối chiếu được")
+    d = run_view(
+        f"const D = {json.dumps(SERVER_ORDERS, ensure_ascii=False)};"
+        "const meta = { cheDo: 'Theo khách hàng', luc: '30/11/2026 08:00' };"
+        "const n = nhomDon(D, 'khach', new Set());"
+        "const html = chiTietHtml(n, meta, false), html1 = chiTietHtml(n, meta, true);"
+        "const khoi = html.split('<div class=\"ct-tong\">')[0].split('<div class=\"ct\">').slice(1).map((k) => k.replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim());"
+        "const chon = chiTietHtml(nhomDon(D, 'chon', new Set(['HD-0003'])), { cheDo: 'Theo đơn chọn', luc: '' }, false);"
+        "const gop = congHang([{ items: [{ item_code: 'B6', item_name: 'B6', qty: 7, uom: 'Hộp', quycach: 12 },"
+        " { item_code: 'B6', item_name: 'B6', qty: 7, uom: 'hộp ', quycach: 12 }, { item_code: 'B6', item_name: 'B6', qty: 1, uom: 'Thùng', quycach: 12 }] }]).rows[0];"
+        "console.log(JSON.stringify({ html, html1, khoi, chon, gop }));")
+    h, khoi = d["html"], d["khoi"]
+    check("tiêu đề 'CHI TIẾT TỪNG ĐƠN', kiểu cộng + số đơn, tên công ty",
+          "<h1>CHI TIẾT TỪNG ĐƠN</h1>" in h and "Theo khách hàng · 3 đơn" in h and "Công ty cổ phần Hoàng Giang" in h)
+    check("mỗi đơn một khối, theo thứ tự nhóm của kiểu cộng (Coopmart rồi Lotte), đánh số i/n",
+          [k.split(" · ")[1] for k in khoi] == ["HD-0002", "HD-0001", "HD-0003"]
+          and all(k.startswith(f"Đơn {i + 1}/3 · ") for i, k in enumerate(khoi)), str([k[:40] for k in khoi]))
+    check("đầu khối: ngày, Số PO, khách hàng, nơi giao",
+          khoi[0].startswith("Đơn 1/3 · HD-0002 · Ngày 25/11/2026 · Số PO: P2 Khách hàng: Coopmart · Nơi giao: Co.opMart Hà Đông"),
+          khoi[0][:110])
+    check("bảng có cột SL đặt (ĐVT gốc) cạnh số thùng / lẻ hộp / tổng hộp",
+          "STT Mã hàng Tên sản phẩm Quy cách SL đặt Số thùng Lẻ (hộp) Tổng hộp" in khoi[0])
+    check("HD-0002: 10 Hộp (NFD) → 10 lẻ; 1,5 Thùng → 1 thùng + 5 hộp; Cộng 1 thùng · 15 lẻ · 25 hộp",
+          "1 BDX600 Bánh Rồng Vàng 600g 12 10 Hộp 0 10 10" in khoi[0]
+          and "2 BDX900 Bánh Rồng Vàng 900g 10 1,5 Thùng 1 5 15" in khoi[0] and khoi[0].endswith("Cộng 1 15 25"), khoi[0][-150:])
+    check("HD-0003: ' HỘP ' ghi 'Hộp', ĐVT trống ghi 'Thùng', 2,5 thùng chưa quy cách giữ nguyên, 120 Cái để riêng",
+          "1 BDX600 Bánh Rồng Vàng 600g 12 2 Hộp 0 2 2" in khoi[2] and "2 BDX900 Bánh Rồng Vàng 900g 10 4 Thùng 4 40" in khoi[2]
+          and "3 CP360 Chocopie &lt;360g&gt; 2,5 Thùng 2,5" in khoi[2] and "4 KEO Kẹo gói 24 120 Cái 0 0 120 Cái" in khoi[2]
+          and khoi[2].endswith("Cộng 6,5 2 42 120 Cái"), khoi[2][-220:])
+    check("tên hàng có '<' được thoát HTML trong chi tiết", "Chocopie &lt;360g&gt;" in h and "Chocopie <360g>" not in h)
+    check("dòng cuối = phiếu tổng (hộp lẻ đủ thùng quy lên thùng): 11,5 thùng + 10 hộp lẻ · 102 hộp quy đổi · 120 Cái",
+          "Cộng 3 đơn (như phiếu tổng, hộp lẻ đủ thùng đã quy lên thùng): 11,5 thùng + 10 hộp lẻ · 102 hộp quy đổi · 120 Cái" in h)
+    check("tổng hộp quy đổi của từng đơn cộng lại = 102 (khớp phiếu tổng)", 25 + 35 + 42 == 102 and khoi[1].endswith("Cộng 3 5 35"),
+          khoi[1][-60:])
+    check("một mặt hàng nhiều dòng trong đơn: SL đặt cộng dồn theo ĐVT (14 Hộp + 1 Thùng → 2 thùng + 2 hộp)",
+          d["gop"]["dat"] == {"Hộp": 14, "Thùng": 1} and (d["gop"]["thung"], d["gop"]["hop"]) == (2, 2), str(d["gop"]))
+    check("chỉ in các đơn của phiếu tổng đang xem (Theo đơn chọn 1 đơn ⇒ đúng 1 khối)",
+          d["chon"].count('<div class="ct">') == 1 and "Đơn 1/1 · HD-0003" in d["chon"] and "HD-0001" not in d["chon"])
+    check("'Mỗi đơn 1 trang': thân trang có lớp mot-trang + luật ngắt trang trước mỗi đơn sau đơn đầu",
+          '<body class="mot-trang">' in d["html1"] and '<body class="mot-trang">' not in h
+          and ".mot-trang .ct+.ct{break-before:page;page-break-before:always;" in h)
+    check("khối đơn không bị cắt ngang trang khi in liền", ".ct{break-inside:avoid;page-break-inside:avoid;" in h)
 
     # ── 5. Vỏ portal ───────────────────────────────────────────────────
     muc("5. Tab có trong shell cho Điều hành; BUILD khớp; import nằm trong import map")

@@ -12,7 +12,8 @@ Bộ kiểm canh từng đột biến: L = sx_theo_don_check (tính toán), U = 
 (màn hình thật trong Chromium), N = nav_nhom_check (menu). U / N cần Python có playwright;
 không có thì các đột biến đó BỎ QUA (nói rõ), không tính là bắt được.
 
-    python3 docs/verified/sx_theo_don_mutation_check.py
+    python3 docs/verified/sx_theo_don_mutation_check.py          # tất cả
+    python3 docs/verified/sx_theo_don_mutation_check.py 27 44    # chỉ các đột biến số đó
 """
 import io
 import os
@@ -63,7 +64,7 @@ M = [
     ("10. ĐVT 'Hộp' gõ dạng NFD không nhận ra là hộp", "L", JSV,
      '.normalize("NFD")', '.normalize("NFC")'),
     ("11. ĐVT lạ (Cái) tính thành thùng như Đơn tổng", "L", JSV,
-     "p.khac[ten] = (p.khac[ten] || 0) + qty;", "p.thung += Math.floor(qty);"),
+     "p.khac[dvt] = (p.khac[dvt] || 0) + qty;", "p.thung += Math.floor(qty);"),
     ("12. thùng lẻ chưa có quy cách bị bỏ mất phần lẻ", "L", JSV,
      "else p.thung += le;", "else void 0;"),
     ("13. hộp đủ thùng không quy lên thùng", "L", JSV,
@@ -91,6 +92,30 @@ M = [
     ("21. Excel 'Danh sách đơn' chỉ lấy nhóm đầu", "L", JSV,
      "const don = nhom.flatMap((g) => g.orders);\n\tconst dsDon = [[", "const don = nhom[0].orders;\n\tconst dsDon = [["),
 
+    # ── In chi tiết từng đơn ───────────────────────────────────────────
+    ("39. SL đặt ghi đè thay vì cộng dồn (mặt hàng nhiều dòng)", "L", JSV,
+     "p.dat[dvt] = (p.dat[dvt] || 0) + qty;", "p.dat[dvt] = qty;"),
+    ("40. SL đặt giữ nguyên ĐVT gõ lệch ('HỘP', NFD) — đối chiếu rối", "L", JSV,
+     'const dvt = k === "hop" ? "Hộp"', 'const dvt = k === "hop" ? String(it.uom).trim()'),
+    ("41. chi tiết đơn mất cột SL đặt", "L", JSV,
+     '${coDat ? `<td class="n">${escapeHtml(khacText(p.dat))}</td>` : ""}', ""),
+    ("42. dòng cuối chi tiết cộng tay từng đơn (không khớp phiếu tổng)", "L", JSV,
+     "const t = congHang(cacDon).tong;",
+     "const t = cacDon.map((o) => congHang([o]).tong).reduce((a, x) => ({ thung: a.thung + x.thung, hop: a.hop + x.hop, "
+     "tongHop: a.tongHop + x.tongHop, khac: x.khac }), { thung: 0, hop: 0, tongHop: 0, khac: {} });"),
+    ("43. khối đơn bị cắt ngang trang khi in liền", "L", JSV,
+     ".ct{break-inside:avoid;page-break-inside:avoid;", ".ct{"),
+    ("44. In chi tiết lấy cả đơn KHÔNG thuộc phiếu tổng (Theo đơn chọn)", "U", JSV,
+     "inHtml(chiTietHtml(nhom, ", "inHtml(chiTietHtml([{ orders: S.orders }], "),
+    ("45. chi tiết không thoát HTML tên khách", "U", JSV,
+     "Khách hàng: <b>${escapeHtml(o.customer_name || o.customer)}</b>", "Khách hàng: <b>${o.customer_name || o.customer}</b>"),
+    ("46. 'Mỗi đơn 1 trang' tick mà không ngắt trang", "U", JSV,
+     ".mot-trang .ct+.ct{break-before:page;page-break-before:always;", ".mot-trang .ct+.ct{"),
+    ("47. 'Mỗi đơn 1 trang' không nhớ qua lần tải lại", "U", JSV,
+     'localStorage.setItem(KHOA_MOT_TRANG, motTrang.checked ? "1" : "0");', "void 0;"),
+    ("48. chưa chọn đơn mà vẫn in chi tiết rỗng", "U", JSV,
+     '"Không có đơn để in chi tiết", "warning");\n\t\treturn;', '"Không có đơn để in chi tiết", "warning");'),
+
     # ── Màn hình (Chromium) ────────────────────────────────────────────
     ("22. bỏ hẳn chốt lượt tải (kết quả cũ đè, vẽ vào màn đã đóng)", "U", JSV,
      "const conHieuLuc = () => luot === S.luot && box.isConnected;", "const conHieuLuc = () => true;"),
@@ -104,8 +129,8 @@ M = [
      '<td data-label="Khách hàng">${escapeHtml(o.customer_name || o.customer)}</td>',
      '<td data-label="Khách hàng">${o.customer_name || o.customer}</td>'),
     ("27. tải thư viện Excel ngay khi mở màn (thêm ~900KB mỗi lần)", "U", JSV,
-     '\tdocument.getElementById("sx-in").addEventListener("click", inPhieu);\n\tawait load();',
-     '\tdocument.getElementById("sx-in").addEventListener("click", inPhieu);\n\tloadXLSX();\n\tawait load();'),
+     '\tdocument.getElementById("sx-in-ct").addEventListener("click", inChiTiet);',
+     '\tdocument.getElementById("sx-in-ct").addEventListener("click", inChiTiet);\n\tloadXLSX();'),
     ("28. chưa chọn đơn mà vẫn xuất Excel rỗng", "U", JSV,
      '"Không có đơn để xuất", "warning");\n\t\treturn;', '"Không có đơn để xuất", "warning");'),
     ("29. In phiếu không mở hộp thoại in", "U", JSV,
@@ -160,7 +185,9 @@ def run(loai, py_ui):
 
 def main():
     py_ui = py_trinh_duyet()
-    can = sorted({m[1] for m in M})
+    chon = {a for a in sys.argv[1:] if a.isdigit()}
+    ds = [m for m in M if not chon or m[0].split(".")[0] in chon]
+    can = sorted({m[1] for m in ds})
     for loai in can:
         if loai != "L" and not py_ui:
             print(f"GỐC {loai}: BỎ QUA — không có Python có playwright")
@@ -172,7 +199,7 @@ def main():
             return 1
 
     lot, bo_qua = [], []
-    for ten, loai, f, old, new in M:
+    for ten, loai, f, old, new in ds:
         if loai != "L" and not py_ui:
             print(f"  ⚠ {ten}: BỎ QUA — cần Chromium ({loai})")
             bo_qua.append(ten)
@@ -201,7 +228,7 @@ def main():
 
     sau = [run(loai, py_ui)[0] for loai in can if loai == "L" or py_ui]
     print("\nSau khi phục hồi:", "ĐẠT" if all(rc in (0, None) for rc in sau) else "ĐỎ ❌ (file chưa về nguyên)")
-    print(f"KẾT: {len(M) - len(lot) - len(bo_qua)}/{len(M)} đột biến bị bắt"
+    print(f"KẾT: {len(ds) - len(lot) - len(bo_qua)}/{len(ds)} đột biến bị bắt"
           + (f", {len(bo_qua)} BỎ QUA vì không có trình duyệt — CHƯA kết luận phần đó" if bo_qua else ""))
     return 0 if (not lot and all(rc in (0, None) for rc in sau)) else 1
 

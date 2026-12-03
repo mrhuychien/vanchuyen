@@ -18,6 +18,7 @@ const CHE_DO = [
 ];
 
 let ROOT = null;
+const KHOA_MOT_TRANG = "vc_sx_mot_trang";
 const S = { tu: "", den: "", orders: [], chon: new Set(), cheDo: "ngay", biCat: false, gioiHan: 0, luot: 0 };
 
 // ── Cộng hàng (hàm thuần — bộ kiểm gọi thẳng) ────────────────────────────────
@@ -52,12 +53,16 @@ function congHang(orders) {
 			const key = it.item_code || it.item_name || "";
 			let p = map.get(key);
 			if (!p) {
-				p = { item_code: it.item_code || "", item_name: it.item_name || "", quycach: 0, thung: 0, hop: 0, khac: {} };
+				p = { item_code: it.item_code || "", item_name: it.item_name || "", quycach: 0, thung: 0, hop: 0, khac: {}, dat: {} };
 				map.set(key, p);
 			}
 			if (!p.quycach) p.quycach = Number(it.quycach) || 0;
 			const qty = Number(it.qty) || 0;
 			const k = khoaDvt(it.uom);
+			// SL đặt theo ĐVT gốc (đối chiếu với hóa đơn): Hộp / Thùng viết MỘT kiểu dù trên đơn gõ
+			// "HỘP", " hộp " hay NFD; ĐVT trống tính như Thùng; ĐVT khác giữ tên (NFC).
+			const dvt = k === "hop" ? "Hộp" : k === "thung" || k === "" ? "Thùng" : String(it.uom).trim().normalize("NFC");
+			p.dat[dvt] = (p.dat[dvt] || 0) + qty;
 			if (k === "hop") {
 				p.hop += qty;
 			} else if (k === "thung" || k === "") {
@@ -69,8 +74,7 @@ function congHang(orders) {
 					else p.thung += le;
 				}
 			} else {
-				const ten = String(it.uom).trim();
-				p.khac[ten] = (p.khac[ten] || 0) + qty;
+				p.khac[dvt] = (p.khac[dvt] || 0) + qty;
 			}
 		}
 	}
@@ -83,6 +87,7 @@ function congHang(orders) {
 		}
 		p.thung = lamTron(p.thung);
 		p.hop = lamTron(p.hop);
+		for (const u of Object.keys(p.dat)) p.dat[u] = lamTron(p.dat[u]);
 		p.tongHop = p.quycach > 0 ? lamTron(p.thung * p.quycach + p.hop) : null;
 		tong.thung += p.thung;
 		tong.hop += p.hop;
@@ -148,19 +153,28 @@ table{width:100%;border-collapse:collapse;margin-bottom:4px;page-break-inside:au
 th,td{border:0.5pt solid #000;padding:3px 5px;font-size:9.5pt;vertical-align:middle}
 th{background:#eee;text-align:center}td.c{text-align:center}td.n{text-align:right}tr.tot td{font-weight:bold}
 .don{font-size:8.5pt}.don td{padding:2px 4px}.ky{display:flex;justify-content:space-around;margin-top:22px;text-align:center;font-weight:bold}
-.ky div div{font-weight:normal;font-style:italic;font-size:9pt}@page{size:A4 portrait;margin:10mm}`;
+.ky div div{font-weight:normal;font-style:italic;font-size:9pt}
+.ct{break-inside:avoid;page-break-inside:avoid;margin-top:10px;padding-top:6px;border-top:1px dashed #000}
+.meta+.ct{border-top:none;margin-top:0;padding-top:0}.ct-hd{font-size:10.5pt;margin-bottom:2px}
+.ct-kh{font-size:9.5pt;margin-bottom:4px}.ct-rong{font-style:italic;font-size:9.5pt}.ct-tong{margin-top:12px;font-weight:bold;font-size:10pt}
+.mot-trang .ct+.ct{break-before:page;page-break-before:always;border-top:none;margin-top:0;padding-top:0}
+@page{size:A4 portrait;margin:10mm}`;
 
-function bangCong(g) {
-	const coKhac = g.cong.rows.some((p) => Object.keys(p.khac).length);
-	const th = ["STT", "Mã hàng", "Tên sản phẩm", "Quy cách", "Số thùng", "Lẻ (hộp)", "Tổng hộp"].concat(coKhac ? ["ĐVT khác"] : []);
-	const body = g.cong.rows
+// Bảng cộng theo mặt hàng. coDat: thêm cột "SL đặt" (số lượng + ĐVT gốc trên hóa đơn) — dùng ở
+// chi tiết từng đơn để đối chiếu với hóa đơn.
+function bangCong(cong, coDat = false) {
+	const coKhac = cong.rows.some((p) => Object.keys(p.khac).length);
+	const th = ["STT", "Mã hàng", "Tên sản phẩm", "Quy cách"].concat(coDat ? ["SL đặt"] : [], ["Số thùng", "Lẻ (hộp)", "Tổng hộp"],
+		coKhac ? ["ĐVT khác"] : []);
+	const body = cong.rows
 		.map((p, i) => `<tr><td class="c">${i + 1}</td><td>${escapeHtml(p.item_code)}</td><td>${escapeHtml(p.item_name)}</td>
-			<td class="c">${p.quycach ? escapeHtml(p.quycach) : ""}</td><td class="n">${formatNumber(p.thung, 3)}</td>
+			<td class="c">${p.quycach ? escapeHtml(p.quycach) : ""}</td>${coDat ? `<td class="n">${escapeHtml(khacText(p.dat))}</td>` : ""}
+			<td class="n">${formatNumber(p.thung, 3)}</td>
 			<td class="n">${p.hop ? formatNumber(p.hop, 3) : ""}</td><td class="n">${p.tongHop === null ? "" : formatNumber(p.tongHop, 3)}</td>
 			${coKhac ? `<td>${escapeHtml(khacText(p.khac))}</td>` : ""}</tr>`)
 		.join("");
-	const t = g.cong.tong;
-	const foot = `<tr class="tot"><td></td><td></td><td>Cộng</td><td></td><td class="n">${formatNumber(t.thung, 3)}</td>
+	const t = cong.tong;
+	const foot = `<tr class="tot"><td></td><td></td><td>Cộng</td><td></td>${coDat ? "<td></td>" : ""}<td class="n">${formatNumber(t.thung, 3)}</td>
 		<td class="n">${formatNumber(t.hop, 3)}</td><td class="n">${formatNumber(t.tongHop, 3)}</td>
 		${coKhac ? `<td>${escapeHtml(khacText(t.khac))}</td>` : ""}</tr>`;
 	return `<table><thead><tr>${th.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body}${foot}</tbody></table>`;
@@ -169,8 +183,8 @@ function bangCong(g) {
 function phieuHtml(nhom, tong, meta) {
 	const congTy = [...new Set(nhom.flatMap((g) => g.orders.map((o) => o.company)).filter(Boolean))];
 	const phan = nhom
-		.map((g) => `<h2>${escapeHtml(g.nhan)} · ${g.cong.soDon} đơn</h2>${bangCong(g)}`)
-		.concat(tong ? [`<h2>${escapeHtml(tong.nhan)} · ${tong.cong.soDon} đơn</h2>${bangCong(tong)}`] : [])
+		.map((g) => `<h2>${escapeHtml(g.nhan)} · ${g.cong.soDon} đơn</h2>${bangCong(g.cong)}`)
+		.concat(tong ? [`<h2>${escapeHtml(tong.nhan)} · ${tong.cong.soDon} đơn</h2>${bangCong(tong.cong)}`] : [])
 		.join("");
 	const don = nhom.flatMap((g) => g.orders);
 	const dsDon = `<h2>Danh sách đơn đã cộng (${don.length})</h2><table class="don"><thead><tr><th>STT</th><th>Ngày</th>
@@ -186,6 +200,39 @@ function phieuHtml(nhom, tong, meta) {
 		<div class="meta">${escapeHtml(meta.cheDo)} · ${don.length} đơn · In lúc ${escapeHtml(meta.luc)}</div>
 		${phan}${dsDon}
 		<div class="ky"><div>Người lập phiếu<div>(Ký, ghi rõ họ tên)</div></div><div>Phụ trách sản xuất<div>(Ký, ghi rõ họ tên)</div></div></div>
+		</body></html>`;
+}
+
+// Chi tiết TỪNG ĐƠN đã cộng vào phiếu tổng — đúng các đơn đó, theo thứ tự nhóm của kiểu cộng.
+// Mỗi đơn một khối: mã, ngày, PO, khách, nơi giao, bảng mặt hàng (SL đặt theo ĐVT gốc → số
+// thùng / lẻ hộp CÙNG LUẬT phiếu tổng). motTrang: mỗi đơn sang trang mới (kèm theo hàng từng đơn);
+// không thì in liền, khối đơn không bị cắt ngang trang, kẻ đứt giữa các đơn.
+function chiTietHtml(nhom, meta, motTrang) {
+	const cacDon = nhom.flatMap((g) => g.orders);
+	const congTy = [...new Set(cacDon.map((o) => o.company).filter(Boolean))];
+	const khoi = cacDon
+		.map((o, i) => {
+			const c = congHang([o]);
+			return `<div class="ct">
+			<div class="ct-hd"><b>Đơn ${i + 1}/${cacDon.length} · ${escapeHtml(o.name)}</b>${
+				o.posting_date ? ` · Ngày ${escapeHtml(formatDate(o.posting_date))}` : ""}${o.po ? ` · Số PO: <b>${escapeHtml(o.po)}</b>` : ""}</div>
+			<div class="ct-kh">Khách hàng: <b>${escapeHtml(o.customer_name || o.customer)}</b>${
+				o.noi_giao ? ` · Nơi giao: ${escapeHtml(o.noi_giao)}` : ""}</div>
+			${c.rows.length ? bangCong(c, true) : `<div class="ct-rong">(Đơn chưa có dòng hàng)</div>`}</div>`;
+		})
+		.join("");
+	// Dòng cuối = phiếu tổng: hộp lẻ CÙNG mặt hàng của nhiều đơn đủ thùng thì đã quy lên thùng, nên
+	// có thể khác phép cộng tay các dòng "Cộng" ở trên; "hộp quy đổi" thì luôn bằng tổng các đơn.
+	const t = congHang(cacDon).tong;
+	const cuoi = `<div class="ct-tong">Cộng ${cacDon.length} đơn (như phiếu tổng, hộp lẻ đủ thùng đã quy lên thùng): ${formatNumber(t.thung, 3)} thùng${
+		t.hop ? ` + ${formatNumber(t.hop, 3)} hộp lẻ` : ""} · ${formatNumber(t.tongHop, 3)} hộp quy đổi${
+		Object.keys(t.khac).length ? ` · ${escapeHtml(khacText(t.khac))}` : ""}</div>`;
+	return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Chi tiết từng đơn</title>
+		<style>${PRINT_CSS}</style></head><body${motTrang ? ' class="mot-trang"' : ""}>
+		${congTy.length === 1 ? `<div class="co">${escapeHtml(congTy[0])}</div>` : ""}
+		<h1>CHI TIẾT TỪNG ĐƠN</h1>
+		<div class="meta">${escapeHtml(meta.cheDo)} · ${cacDon.length} đơn · In lúc ${escapeHtml(meta.luc)}</div>
+		${khoi}${cuoi}
 		</body></html>`;
 }
 
@@ -214,7 +261,8 @@ function excelSheets(nhom, tong, meta) {
 // ── Màn hình ─────────────────────────────────────────────────────────────────
 const CSS_TEXT = `
 .sx-toolbar { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; justify-content:space-between; margin-bottom:.75rem; }
-.sx-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
+.sx-actions { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
+.sx-mot-trang { display:inline-flex; align-items:center; gap:.35rem; font-size:.82rem; color:var(--vc-text-2,#475569); cursor:pointer; }
 .sx-kpi { font-size:.85rem; color:var(--vc-text-2,#475569); margin:.25rem 0 .75rem; }
 .sx-nhom { margin-bottom:1rem; }
 .sx-nhom-title { font-weight:700; margin:.6rem 0 .35rem; }
@@ -262,7 +310,10 @@ export async function render({ container }) {
 				<div class="vc-chip-group" id="sx-che-do"></div>
 				<div class="sx-actions">
 					<button class="vc-btn-primary" id="sx-excel" type="button"><i class="fas fa-file-excel"></i> Xuất Excel</button>
-					<button class="vc-btn-ghost" id="sx-in" type="button"><i class="fas fa-print"></i> In phiếu</button>
+					<button class="vc-btn-ghost" id="sx-in" type="button"><i class="fas fa-print"></i> In phiếu tổng</button>
+					<button class="vc-btn-ghost" id="sx-in-ct" type="button"><i class="fas fa-list-ol"></i> In chi tiết đơn</button>
+					<label class="sx-mot-trang" title="In chi tiết đơn: mỗi đơn sang một trang mới">
+						<input type="checkbox" id="sx-mot-trang" /> Mỗi đơn 1 trang</label>
 				</div>
 			</div>
 			<div id="sx-cong"></div>
@@ -273,6 +324,21 @@ export async function render({ container }) {
 	document.getElementById("sx-chon-het").addEventListener("click", chonHet);
 	document.getElementById("sx-excel").addEventListener("click", xuatExcel);
 	document.getElementById("sx-in").addEventListener("click", inPhieu);
+	document.getElementById("sx-in-ct").addEventListener("click", inChiTiet);
+	// "Mỗi đơn 1 trang" nhớ theo từng máy; trình duyệt chặn lưu trữ thì mặc định in liền.
+	const motTrang = document.getElementById("sx-mot-trang");
+	try {
+		motTrang.checked = localStorage.getItem(KHOA_MOT_TRANG) === "1";
+	} catch (e) {
+		/* chặn lưu trữ */
+	}
+	motTrang.addEventListener("change", () => {
+		try {
+			localStorage.setItem(KHOA_MOT_TRANG, motTrang.checked ? "1" : "0");
+		} catch (e) {
+			/* không nhớ được thì thôi */
+		}
+	});
 	await load();
 }
 
@@ -467,7 +533,22 @@ function inPhieu() {
 		showToast(S.cheDo === "chon" ? "Chưa chọn đơn nào" : "Không có đơn để in", "warning");
 		return;
 	}
-	const html = phieuHtml(nhom, tong, { cheDo: nhanCheDo(S.cheDo), luc: luc() });
+	inHtml(phieuHtml(nhom, tong, { cheDo: nhanCheDo(S.cheDo), luc: luc() }));
+}
+
+// Chi tiết từng đơn của ĐÚNG phiếu tổng đang xem: cùng kiểu cộng, cùng các đơn.
+function inChiTiet() {
+	const { nhom } = nhomHienTai();
+	if (!nhom.length) {
+		showToast(S.cheDo === "chon" ? "Chưa chọn đơn nào" : "Không có đơn để in chi tiết", "warning");
+		return;
+	}
+	const motTrang = document.getElementById("sx-mot-trang");
+	inHtml(chiTietHtml(nhom, { cheDo: nhanCheDo(S.cheDo), luc: luc() }, !!(motTrang && motTrang.checked)));
+}
+
+// In một trang HTML qua khung ẩn (không mở tab mới nên không bị chặn popup).
+function inHtml(html) {
 	const cu = document.getElementById("sx-print-frame");
 	if (cu) cu.remove();
 	const ifr = document.createElement("iframe");
