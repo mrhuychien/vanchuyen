@@ -16,6 +16,11 @@ Build theo **kiểu NPP** (phương pháp nextcode + skills `frappe-*`). Brief �
   Menu ngang trên máy tính gom Xếp chuyến · Tài khoản · Chuyến của tôi · Quản lý xe · Trả cước vào
   nhóm **Đội xe**: bấm để mở thành hàng thứ hai dưới header, bấm lại để thu; nhớ theo từng máy,
   mặc định thu lại. Thanh dưới trên điện thoại giữ nguyên.
+- **Ô "Vận chuyển" trên trang chủ Desk** (Frappe v16): `add_to_apps_screen` trong `hooks.py` + logo
+  `public/images/vanchuyen-logo.svg`; bấm vào mở portal `/vc`. Ô chỉ hiện với người vào được `/vc`
+  (`guards.has_app_permission` — cùng hàm `guards.vai_tro_vc` mà `www/vc.py` dùng). Site để trang chủ
+  dạng lưới "Desktop Icons" thì ô lấy từ `vanchuyen/desktop_icon/` (Frappe nạp khi migrate). Cập nhật
+  cần `bench --site <site> migrate` (xoá cache hooks) rồi `bench restart`.
 - **Reconcile**: `frappe.db.set_value(update_modified=False)` stamp về Sales Invoice (không đụng timestamp kế toán).
 - **Quản lý xe** (`/vc#/quan-ly-xe`): xe tải / xe con, lịch đăng kiểm (6 tháng / 1 năm / 2 năm / ngày cụ thể),
   lịch thay dầu (km và/hoặc tháng), nhật ký bảo dưỡng & sửa chữa (DocType `Nhat Ky Xe`), xe ngừng sử dụng
@@ -98,6 +103,8 @@ python3 docs/verified/nav_nhom_check.py      # menu ngang: nhóm Đội xe thu/m
 python3 docs/verified/sx_theo_don_check.py   # SX theo đơn: đúng đơn nháp đã tick, quy đổi khớp Đơn tổng, Excel/phiếu
 python3 docs/verified/sx_theo_don_ui_check.py        # màn SX theo đơn trong Chromium
 python3 docs/verified/sx_theo_don_mutation_check.py  # thử phá từng chốt — mỗi chỗ phải làm bộ kiểm ĐỎ
+python3 docs/verified/desk_icon_check.py     # ô "Vận chuyển" trên trang chủ Desk (FRAPPE_SRC=… chạy cả apps.py thật)
+python3 docs/verified/desk_icon_mutation_check.py
 ```
 
 `docs/verified/` là bộ kiểm chạy độc lập bằng bộ giả `frappe`: mỗi script mở đầu

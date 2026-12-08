@@ -3,6 +3,8 @@ Chưa login → redirect /login?redirect-to=/vc. Không role nào → trang 'kh�
 
 import frappe
 
+from vanchuyen.api.guards import vai_tro_vc
+
 SHELL_BUILD = "2026-11-30-p7-sx1"
 
 
@@ -28,18 +30,10 @@ def get_context(context):
 		frappe.local.flags.redirect_location = "/login?redirect-to=/vc"
 		raise frappe.Redirect
 
-	roles = set(frappe.get_roles(user))
-	# Lái xe / tổ trưởng dùng tài khoản Website User; một số cấu hình Frappe không giữ role
-	# tuỳ biến trên Website User → nhận diện QUA Driver link (nguồn tin cậy) thay vì chỉ role.
-	drv = frappe.db.get_value(
-		"Driver", {"custom_user": user}, ["name", "custom_is_to_truong"], as_dict=True
-	)
-	driver_name = drv.name if drv else None
-	is_dieu_phoi = "Điều Phối Vận Chuyển" in roles or bool(drv and drv.custom_is_to_truong)
-	is_lai_xe = "Lái Xe" in roles or bool(drv)
-	# Điều hành = admin logistics đã có quyền Sales Invoice (view Phase 2).
-	is_dieu_hanh = bool(frappe.has_permission("Sales Invoice", "write", user=user))
-	is_admin = user == "Administrator" or "System Manager" in roles
+	# Vai trò (điều phối / lái xe qua role HOẶC Driver link / điều hành = quyền ghi Sales Invoice)
+	# tính ở guards.vai_tro_vc — cùng hàm với ô "Vận chuyển" trên trang chủ Desk, nên ai thấy ô
+	# thì cũng vào được đây, và ngược lại.
+	v = vai_tro_vc(user)
 
 	try:
 		csrf = frappe.sessions.get_csrf_token()
@@ -49,14 +43,14 @@ def get_context(context):
 	context.vc_context = {
 		"user": user,
 		"full_name": frappe.utils.get_fullname(user),
-		"is_dieu_phoi": is_dieu_phoi,
-		"is_lai_xe": is_lai_xe,
-		"is_dieu_hanh": is_dieu_hanh,
-		"is_admin": is_admin,
-		"driver_name": driver_name,
+		"is_dieu_phoi": v["is_dieu_phoi"],
+		"is_lai_xe": v["is_lai_xe"],
+		"is_dieu_hanh": v["is_dieu_hanh"],
+		"is_admin": v["is_admin"],
+		"driver_name": v["driver_name"],
 		"assetVersion": frappe.utils.now().replace(" ", "T").replace(":", "-"),
 		"csrfToken": csrf,
 		"shellBuild": SHELL_BUILD,
 	}
-	context.has_role = is_dieu_phoi or is_lai_xe or is_dieu_hanh
+	context.has_role = v["vao_duoc"]
 	return context

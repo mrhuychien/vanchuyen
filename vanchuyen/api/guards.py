@@ -10,6 +10,42 @@ DIEU_PHOI_ROLE = "Điều Phối Vận Chuyển"
 LAI_XE_ROLE = "Lái Xe"
 
 
+def vai_tro_vc(user):
+	"""Vai trò trên portal /vc — MỘT nguồn cho cả vc.py (ai vào được, thấy tab nào) lẫn ô
+	"Vận chuyển" trên trang chủ Desk (has_app_permission), để hai nơi không bao giờ lệch nhau.
+
+	Lái xe / tổ trưởng dùng tài khoản Website User; một số cấu hình Frappe không giữ role tuỳ
+	biến trên Website User → nhận diện QUA Driver link (nguồn tin cậy) thay vì chỉ role.
+	Điều hành = admin logistics đã có quyền ghi Sales Invoice."""
+	roles = set(frappe.get_roles(user))
+	drv = frappe.db.get_value("Driver", {"custom_user": user}, ["name", "custom_is_to_truong"], as_dict=True)
+	v = {
+		"is_dieu_phoi": DIEU_PHOI_ROLE in roles or bool(drv and drv.custom_is_to_truong),
+		"is_lai_xe": LAI_XE_ROLE in roles or bool(drv),
+		"is_dieu_hanh": bool(frappe.has_permission("Sales Invoice", "write", user=user)),
+		"is_admin": user == "Administrator" or "System Manager" in roles,
+		"driver_name": drv.name if drv else None,
+	}
+	v["vao_duoc"] = v["is_dieu_phoi"] or v["is_lai_xe"] or v["is_dieu_hanh"]
+	return v
+
+
+def has_app_permission():
+	"""Hook `add_to_apps_screen.has_permission` (hooks.py): ô "Vận chuyển" trên trang chủ Desk chỉ
+	hiện với người mở được /vc — đúng luật của vc.py (vai_tro_vc).
+
+	KHÔNG được throw: Frappe gọi hook này cho MỌI người dùng lúc dựng trang chủ Desk, và v16 gọi
+	thẳng không bọc try — một lỗi ở đây (vd. site chưa migrate field Driver.custom_user) làm hỏng
+	trang chủ Desk của tất cả mọi người. Lỗi thì coi như không có ô; /vc vẫn tự báo lỗi riêng."""
+	user = frappe.session.user
+	if not user or user == "Guest":
+		return False
+	try:
+		return bool(vai_tro_vc(user)["vao_duoc"])
+	except Exception:
+		return False
+
+
 def is_admin(user=None):
 	"""Administrator hoặc System Manager = quản trị viên (được làm mọi thao tác quản lý)."""
 	user = user or frappe.session.user

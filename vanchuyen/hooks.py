@@ -5,6 +5,23 @@ app_description = "Quan ly chuyen xe & giao hang tu van chuyen"
 app_email = "it@rongvanghoanggia.com"
 app_license = "mit"
 
+# Ô "Vận chuyển" trên trang chủ Desk (Frappe v15+ / v16). Trang chủ Desk chỉ vẽ app nào khai
+# add_to_apps_screen — thiếu hook này là app không có ô. Bấm vào mở portal /vc; chỉ hiện với người
+# mở được /vc (guards.has_app_permission — cùng luật vc.py). Site để trang chủ dạng lưới
+# "Desktop Icons" thì ô lấy từ vanchuyen/desktop_icon/ (Frappe tự nạp khi migrate).
+# KHÔNG khai hook `app_logo_url`: Frappe lấy logo trang đăng nhập / thanh trên của CẢ SITE từ các
+# app_logo_url (navbar_settings.get_app_logo: đúng 2 app khai thì dùng cái thứ hai = ERPNext) —
+# thêm một cái nữa là logo đăng nhập đổi sang logo Frappe. Logo ô đã nằm ngay trong mục dưới.
+add_to_apps_screen = [
+    {
+        "name": app_name,
+        "logo": "/assets/vanchuyen/images/vanchuyen-logo.svg",
+        "title": "Vận chuyển",
+        "route": "/vc",
+        "has_permission": "vanchuyen.api.guards.has_app_permission",
+    }
+]
+
 # Sau khi cài: cấp DocPerm (KHÔNG ship qua fixtures — xem install.py)
 after_install = "vanchuyen.install.after_install"
 
