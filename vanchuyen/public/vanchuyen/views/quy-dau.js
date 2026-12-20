@@ -347,33 +347,98 @@ const BANK_NAMES = (() => {
 })();
 
 // ===== LUNAR =====
-const LUNAR_INFO = [0x04bd8,0x04ae0,0x0a570,0x054d5,0x0d260,0x0d950,0x16554,0x056a0,0x09ad0,0x055d2,0x04ae0,0x0a5b6,0x0a4d0,0x0d250,0x1d255,0x0b540,0x0d6a0,0x0ada2,0x095b0,0x14977,0x04970,0x0a4b0,0x0b4b5,0x06a50,0x06d40,0x1ab54,0x02b60,0x09570,0x052f2,0x04970,0x06566,0x0d4a0,0x0ea50,0x06e95,0x05ad0,0x02b60,0x186e3,0x092e0,0x1c8d7,0x0c950,0x0d4a0,0x1d8a6,0x0b550,0x056a0,0x1a5b4,0x025d0,0x092d0,0x0d2b2,0x0a950,0x0b557,0x06ca0,0x0b550,0x15355,0x04da0,0x0a5b0,0x14573,0x052b0,0x0a9a8,0x0e950,0x06aa0,0x0aea6,0x0ab50,0x04b60,0x0aae4,0x0a570,0x05260,0x0f263,0x0d950,0x05b57,0x056a0,0x096d0,0x04dd5,0x04ad0,0x0a4d0,0x0d4d4,0x0d250,0x0d558,0x0b540,0x0b6a0,0x195a6,0x095b0,0x049b0,0x0a974,0x0a4b0,0x0b27a,0x06a50,0x06d40,0x0af46,0x0ab60,0x09570,0x04af5,0x04970,0x064b0,0x074a3,0x0ea50,0x06b58,0x05ac0,0x0ab60,0x096d5,0x092e0,0x0c960,0x0d954,0x0d4a0,0x0da50,0x07552,0x056a0,0x0abb7,0x025d0,0x092d0,0x0cab5,0x0a950,0x0b4a0,0x0baa4,0x0ad50,0x055d9,0x04ba0,0x0a5b0,0x15176,0x052b0,0x0a930,0x07954,0x06aa0,0x0ad50,0x05b52,0x04b60,0x0a6e6,0x0a4e0,0x0d260,0x0ea65,0x0d530,0x05aa0,0x076a3,0x096d0,0x04afb,0x04ad0,0x0a4d0,0x1d0b6,0x0d250,0x0d520,0x0dd45,0x0b5a0,0x056d0,0x055b2,0x049b0,0x0a577,0x0a4b0,0x0aa50,0x1b255,0x06d20,0x0ada0,0x14b63,0x09370,0x049f8,0x04970,0x064b0,0x168a6,0x0ea50,0x06aa0,0x1a6c4,0x0aae0,0x092e0,0x0d2e3,0x0c960,0x0d557,0x0d4a0,0x0da50,0x05d55,0x056a0,0x0a6d0,0x055d4,0x052d0,0x0a9b8,0x0a950,0x0b4a0,0x0b6a6,0x0ad50,0x055a0,0x0aba4,0x0a5b0,0x052b0,0x0b273,0x06930,0x07337,0x06aa0,0x0ad50,0x14b55,0x04b60,0x0a570,0x054e4,0x0d160,0x0e968,0x0d520,0x0daa0,0x16aa6,0x056d0,0x04ae0,0x0a9d4,0x0a2d0,0x0d150,0x0f252];
+// Âm lịch VIỆT NAM — thuật toán thiên văn công khai của Hồ Ngọc Đức (informatik.uni-leipzig.de/~duc/amlich, theo
+// "Astronomical Algorithms" của J. Meeus): số ngày Julius, điểm sóc thứ k (sóc trung bình + các số hạng tuần hoàn),
+// kinh độ Mặt Trời; tháng 11 là tháng chứa Đông chí; năm 13 tháng thì tháng nhuận là tháng đầu tiên không có trung khí.
+// Múi giờ CỐ ĐỊNH +7 (kinh tuyến 105°Đ): bảng lịch Trung Quốc (+8) lệch cả tháng một ngày mỗi khi điểm sóc rơi vào
+// 16–17 giờ UTC (Tết 2030: Việt Nam 02/02, Trung Quốc 03/02). Dùng cho 1900–2100, ngoài dải trả về toàn số 0.
+// Bộ kiểm docs/verified/am_lich_check.py cắt riêng khối này ra chạy: không dùng gì nằm ngoài khối.
 const CAN = ["Giáp","Ất","Bính","Đinh","Mậu","Kỷ","Canh","Tân","Nhâm","Quý"];
 const CHI = ["Tý","Sửu","Dần","Mão","Thìn","Tỵ","Ngọ","Mùi","Thân","Dậu","Tuất","Hợi"];
 const LUNAR_MONTHS = ["Giêng","Hai","Ba","Tư","Năm","Sáu","Bảy","Tám","Chín","Mười","Một","Chạp"];
-function lunarYearDays(y) { let s = 348; for (let i = 0x8000; i > 0x8; i >>= 1) s += LUNAR_INFO[y - 1900] & i ? 1 : 0; return s + leapDays(y); }
-function leapMonth(y) { return LUNAR_INFO[y - 1900] & 0xf; }
-function leapDays(y) { return leapMonth(y) ? (LUNAR_INFO[y - 1900] & 0x10000 ? 30 : 29) : 0; }
-function lunarMonthDays(y, m) { return LUNAR_INFO[y - 1900] & (0x10000 >> m) ? 30 : 29; }
+const LUNAR_TZ = 7; // giờ Việt Nam
+// Số ngày Julius của ngày dd/mm/yy (lịch Gregory).
+function jdFromDate(dd, mm, yy) {
+	const a = Math.floor((14 - mm) / 12), y = yy + 4800 - a, m = mm + 12 * a - 3;
+	return dd + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400)
+		- 32045;
+}
+// Ngày Julius (theo giờ VN) có điểm sóc thứ k, đếm từ điểm sóc ngày 1/1/1900.
+function newMoonDay(k) {
+	const T = k / 1236.85, T2 = T * T, T3 = T2 * T, dr = Math.PI / 180;
+	let jd = 2415020.75933 + 29.53058868 * k + 0.0001178 * T2 - 0.000000155 * T3;
+	jd += 0.00033 * Math.sin((166.56 + 132.87 * T - 0.009173 * T2) * dr); // sóc trung bình
+	const M = (359.2242 + 29.10535608 * k - 0.0000333 * T2 - 0.00000347 * T3) * dr; // dị thường TB Mặt Trời
+	const Mpr = (306.0253 + 385.81691806 * k + 0.0107306 * T2 + 0.00001236 * T3) * dr; // dị thường TB Mặt Trăng
+	const F = (21.2964 + 390.67050646 * k - 0.0016528 * T2 - 0.00000239 * T3) * dr; // đối số vĩ độ Mặt Trăng
+	let c1 = (0.1734 - 0.000393 * T) * Math.sin(M) + 0.0021 * Math.sin(2 * M);
+	c1 = c1 - 0.4068 * Math.sin(Mpr) + 0.0161 * Math.sin(2 * Mpr) - 0.0004 * Math.sin(3 * Mpr);
+	c1 = c1 + 0.0104 * Math.sin(2 * F) - 0.0051 * Math.sin(M + Mpr) - 0.0074 * Math.sin(M - Mpr);
+	c1 = c1 + 0.0004 * Math.sin(2 * F + M) - 0.0004 * Math.sin(2 * F - M) - 0.0006 * Math.sin(2 * F + Mpr);
+	c1 = c1 + 0.001 * Math.sin(2 * F - Mpr) + 0.0005 * Math.sin(2 * Mpr + M);
+	const deltaT = -0.000278 + 0.000265 * T + 0.000262 * T2; // ΔT (ngày), đủ cho 1900–2100
+	return Math.floor(jd + c1 - deltaT + 0.5 + LUNAR_TZ / 24);
+}
+// Cung kinh độ Mặt Trời lúc 0 giờ (giờ VN) của ngày Julius jd: 0..11, mỗi cung 30° (9 = từ Đông chí).
+function sunSector(jd) {
+	const T = (jd - 0.5 - LUNAR_TZ / 24 - 2451545) / 36525, T2 = T * T, dr = Math.PI / 180;
+	const M = 357.5291 + 35999.0503 * T - 0.0001559 * T2 - 0.00000048 * T * T2; // dị thường trung bình
+	const L0 = 280.46645 + 36000.76983 * T + 0.0003032 * T2; // kinh độ trung bình
+	let DL = (1.9146 - 0.004817 * T - 0.000014 * T2) * Math.sin(dr * M);
+	DL = DL + (0.019993 - 0.000101 * T) * Math.sin(dr * 2 * M) + 0.00029 * Math.sin(dr * 3 * M);
+	let L = (L0 + DL) * dr;
+	L = L - Math.PI * 2 * Math.floor(L / (Math.PI * 2));
+	return Math.floor(L / Math.PI * 6);
+}
+// Ngày Julius mùng 1 tháng 11 âm (tháng chứa Đông chí) của năm yy.
+function lunarMonth11(yy) {
+	const k = Math.floor((jdFromDate(31, 12, yy) - 2415021) / 29.530588853);
+	const nm = newMoonDay(k);
+	return sunSector(nm) >= 9 ? newMoonDay(k - 1) : nm;
+}
+// Năm âm 13 tháng có tháng 11 bắt đầu ngày a11: tháng nhuận là tháng thứ mấy sau tháng 11 (tháng đầu tiên không có
+// trung khí = cung Mặt Trời lúc đầu tháng và đầu tháng sau như nhau).
+function leapMonthOffset(a11) {
+	const k = Math.floor((a11 - 2415021.076998695) / 29.530588853 + 0.5);
+	let i = 1, last, arc = sunSector(newMoonDay(k + 1));
+	do {
+		last = arc;
+		i++;
+		arc = sunSector(newMoonDay(k + i));
+	} while (arc !== last && i < 14);
+	return i - 1;
+}
 function solarToLunar(year, month, day) {
-	if (year < 1900 || year > 2100) return { month: 0, day: 0, year: 0, isLeap: false };
-	let offset = Math.floor((Date.UTC(year, month - 1, day) - Date.UTC(1900, 0, 31)) / 86400000);
-	let ly = 1900, tmp = 0;
-	for (ly = 1900; ly < 2101 && offset > 0; ly++) { tmp = lunarYearDays(ly); offset -= tmp; }
-	if (offset < 0) { offset += tmp; ly--; }
-	const lp = leapMonth(ly);
-	let isLeap = false, lm = 1;
-	for (lm = 1; lm < 13 && offset > 0; lm++) {
-		if (lp > 0 && lm === lp + 1 && !isLeap) { --lm; isLeap = true; tmp = leapDays(ly); }
-		else tmp = lunarMonthDays(ly, lm);
-		if (isLeap && lm === lp + 1) isLeap = false;
-		offset -= tmp;
+	if (!(year >= 1900 && year <= 2100)) return { month: 0, day: 0, year: 0, isLeap: false };
+	const dn = jdFromDate(day, month, year);
+	const k = Math.floor((dn - 2415021.076998695) / 29.530588853);
+	let start = newMoonDay(k + 1); // mùng 1 của tháng âm chứa ngày dn
+	if (start > dn) start = newMoonDay(k);
+	// Sóc đến muộn hơn ước lượng k: bản gốc dừng ở bước trên nên ra "ngày 0" (07/05/2054, 09/04/2062).
+	if (start > dn) start = newMoonDay(k - 1);
+	let a11 = lunarMonth11(year), b11 = a11, ly;
+	if (a11 >= start) {
+		ly = year;
+		a11 = lunarMonth11(year - 1);
+	} else {
+		ly = year + 1;
+		b11 = lunarMonth11(year + 1);
 	}
-	if (offset === 0 && lp > 0 && lm === lp + 1) { if (isLeap) isLeap = false; else { isLeap = true; --lm; } }
-	if (offset < 0) { offset += tmp; --lm; }
-	return { year: ly, month: lm, day: offset + 1, isLeap };
+	const diff = Math.floor((start - a11) / 29); // số tháng tính từ tháng 11
+	let lm = diff + 11, isLeap = false;
+	if (b11 - a11 > 365) {
+		const leap = leapMonthOffset(a11);
+		if (diff >= leap) {
+			lm = diff + 10;
+			isLeap = diff === leap;
+		}
+	}
+	if (lm > 12) lm -= 12;
+	if (lm >= 11 && diff < 4) ly -= 1; // tháng 11 và Chạp thuộc năm âm trước Tết
+	return { year: ly, month: lm, day: dn - start + 1, isLeap };
 }
 const canChi = (y) => CAN[(y - 4) % 10] + " " + CHI[(y - 4) % 12];
+// ===== HẾT LUNAR =====
 
 // ===== STATE =====
 const state = {

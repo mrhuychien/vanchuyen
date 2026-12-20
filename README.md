@@ -100,6 +100,7 @@ python3 docs/verified/thu_hoi_check.py       # lô thu hồi: đúng điểm c�
 python3 docs/verified/thu_hoi_ui_check.py    # màn thu hồi trong Chromium (cần pip install playwright)
 python3 docs/verified/quan_ly_xe_check.py    # lịch đăng kiểm/thay dầu + lọc xe tải còn dùng ở Xếp chuyến
 python3 docs/verified/nav_nhom_check.py      # menu ngang: nhóm Đội xe thu/mở, nhớ trạng thái (Chromium)
+python3 docs/verified/am_lich_check.py       # lịch âm Quỹ dầu (#/tra-cuoc) theo giờ VN, khớp thiên văn (cần node)
 python3 docs/verified/sx_theo_don_check.py   # SX theo đơn: đúng đơn nháp đã tick, quy đổi khớp Đơn tổng, Excel/phiếu
 python3 docs/verified/sx_theo_don_ui_check.py        # màn SX theo đơn trong Chromium
 python3 docs/verified/sx_theo_don_mutation_check.py  # thử phá từng chốt — mỗi chỗ phải làm bộ kiểm ĐỎ
