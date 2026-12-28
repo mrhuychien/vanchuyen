@@ -3,7 +3,7 @@
 """sx_theo_don_ui_check — MÀN "SX theo đơn" chạy thật trong Chromium (portal /vc thật, server giả).
 
 `sx_theo_don_check` canh phần tính (lọc đơn, quy đổi thùng/hộp, gom nhóm, Excel/phiếu).
-Bộ này canh cái người điều hành BẤM: shell.js + import map của vc.html + shell.css thật,
+Bộ này canh cái người điều hành BẤM: thân trang của vc.html + shell.js + shell.css thật,
 chỉ `frappe.call` là giả — trả đúng hình dạng JSON của
 `vanchuyen.api.sx_theo_don.get_don_cong`.
 
@@ -44,12 +44,12 @@ from http.server import ThreadingHTTPServer
 from urllib.parse import urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from thu_hoi_ui_check import PUB, build_page_parts, chromium_path, make_handler  # noqa: E402
+from thu_hoi_ui_check import PUB, build_page_body, chromium_path, make_handler  # noqa: E402
 
 XLSX_URL = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"
 DIEU_HANH = {"user": "dh@x", "full_name": "Điều hành", "is_dieu_hanh": True, "is_dieu_phoi": False,
-             "is_lai_xe": False, "is_admin": False, "assetVersion": "1"}
-LAI_XE = {"user": "lx@x", "full_name": "Hùng", "is_lai_xe": True, "driver_name": "DRV-A", "assetVersion": "1"}
+             "is_lai_xe": False, "is_admin": False}
+LAI_XE = {"user": "lx@x", "full_name": "Hùng", "is_lai_xe": True, "driver_name": "DRV-A"}
 
 
 def it(code, name, qty, uom, qc):
@@ -153,8 +153,8 @@ def _bo_qua(msg):
     return 0
 
 
-def make_sx_handler(imap, body):
-    Base = make_handler(imap, body)
+def make_sx_handler(body):
+    Base = make_handler(body)
 
     class Handler(Base):
         def do_GET(self):
@@ -408,8 +408,7 @@ def main():
     if not exe:
         return _bo_qua("không tìm thấy Chromium ở /opt/pw-browsers")
 
-    imap, body = build_page_parts()
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_sx_handler(imap, body))
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_sx_handler(build_page_body()))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     root = "http://127.0.0.1:%d" % srv.server_address[1]
     ok, bad = [], []

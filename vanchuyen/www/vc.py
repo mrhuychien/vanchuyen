@@ -1,11 +1,12 @@
-"""Controller www page /vc. Bơm VC_CONTEXT (role, driver, assetVersion, csrf) cho SPA.
+"""Controller www page /vc. Bơm VC_CONTEXT (role, driver, csrf) cho SPA.
 Chưa login → redirect /login?redirect-to=/vc. Không role nào → trang 'không có quyền'."""
 
 import frappe
 
 from vanchuyen.api.guards import vai_tro_vc
+from vanchuyen.asset_renderer import asset_base
 
-SHELL_BUILD = "2026-11-30-p7-sx1"
+SHELL_BUILD = "2026-12-28-p8-duongdan"
 
 
 def get_context(context):
@@ -48,9 +49,10 @@ def get_context(context):
 		"is_dieu_hanh": v["is_dieu_hanh"],
 		"is_admin": v["is_admin"],
 		"driver_name": v["driver_name"],
-		"assetVersion": frappe.utils.now().replace(" ", "T").replace(":", "-"),
 		"csrfToken": csrf,
 		"shellBuild": SHELL_BUILD,
 	}
 	context.has_role = v["vao_duoc"]
+	# Mọi tệp giao diện nạp từ /vc-assets/<băm nội dung các tệp>/…
+	context.asset_base = asset_base()
 	return context

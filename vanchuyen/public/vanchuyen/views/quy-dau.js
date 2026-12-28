@@ -114,7 +114,7 @@ const CSS_TEXT = `
 .qd-form-group { margin-bottom:14px; }
 .qd-form-group > label { font-size:12px; font-weight:600; color:var(--qd-text-secondary); margin-bottom:6px; display:flex; align-items:center; gap:6px; }
 .qd-fab { display:none; position:fixed; bottom:20px; right:20px; height:56px; padding:0 20px; background:var(--qd-gradient-danger); border:none; border-radius:28px; color:#fff; font-size:14px; font-weight:700; font-family:inherit; cursor:pointer; box-shadow:0 8px 24px rgba(239,68,68,.5); align-items:center; gap:8px; z-index:100; }
-.qd-modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.8); backdrop-filter:blur(8px); z-index:9999; display:none; justify-content:center; align-items:center; padding:20px; }
+.qd-modal-overlay { position:fixed; top:0; right:0; bottom:0; left:0; background:rgba(0,0,0,.8); backdrop-filter:blur(8px); z-index:9999; display:none; justify-content:center; align-items:center; padding:20px; }
 .qd-modal-overlay.show { display:flex; }
 .qd-modal-content { background:var(--qd-bg-card); border:1px solid var(--qd-border); border-radius:var(--qd-radius-lg); padding:24px; width:100%; max-width:480px; max-height:90vh; overflow-y:auto; font-family:inherit; color:var(--qd-text-primary); }
 .qd-modal-content * { box-sizing:border-box; }
@@ -169,6 +169,39 @@ const CSS_TEXT = `
   .qd-fab { display:flex; }
   .qd-expense-row { grid-template-columns:1fr auto; }
   .qd-expense-link { display:none; }
+}
+/* iPhone dưới iOS 14.5: gap của khung flex không chạy, thay bằng lề (xem cuối shell.css) */
+@supports not (margin-inline: 0) {
+  .qd-cal-legend-item > .qd-cal-legend-dot { margin-right:4px; }
+  .qd-fiscal-badge > i, .qd-stat-label > i, .qd-btn > i, .qd-date-group-label > i, .qd-form-group > label > i, .qd-qr-preview-title > i { margin-right:6px; }
+  .qd-list-summary-item > * + * { margin-left:6px; }
+  .qd-date-group-label > .qd-date-group-lunar { margin-left:12px; }
+  .qd-fab > i, .qd-qr-hint > i, .qd-section-divider > i { margin-right:8px; }
+  .qd-card-title > i, .qd-modal-title > i { margin-right:10px; }
+  .qd-modal-actions > * + *, .qd-qr-preview-info > div > * + * { margin-left:10px; }
+  .qd-header-left > * + * { margin-left:14px; }
+  .qd-btn-chi > i { margin-bottom:4px; }
+  .qd-qr-preview > [style*="gap:6px"] > * + * { margin-left:6px; }
+  /* hàng tự xuống dòng: lề phải + lề dưới, khung bớt đi đúng phần đó */
+  .qd-header { padding-right:8px; padding-bottom:0; }
+  .qd-header > * { margin-right:16px; margin-bottom:16px; }
+  .qd-card-header { padding-right:10px; padding-bottom:6px; }
+  .qd-card-header > * { margin-right:8px; margin-bottom:8px; }
+  .qd-cal-legend { margin-right:-10px; margin-bottom:-10px; }
+  .qd-cal-legend > * { margin-right:10px; margin-bottom:10px; }
+  .qd-filters { margin-right:-8px; margin-bottom:6px; }
+  .qd-filters > * { margin-right:8px; margin-bottom:8px; }
+  .qd-list-summary { padding-right:0; padding-bottom:0; }
+  .qd-list-summary > * { margin-right:14px; margin-bottom:10px; }
+  .qd-expense-meta { margin-right:-8px; margin-bottom:-8px; }
+  .qd-expense-meta > * { margin-right:8px; margin-bottom:8px; }
+  .qd-pagination { margin-bottom:-6px; }
+  .qd-pagination > * { margin:0 3px 6px; }
+  .qd-pagination > .qd-page-info { margin:0 11px 6px; }
+  .qd-amount-quick { margin-right:-6px; margin-bottom:-6px; }
+  .qd-amount-quick > * { margin-right:6px; margin-bottom:6px; }
+  @media (max-width:1100px) { .qd-btn-chi > i { margin-right:4px; margin-bottom:0; } }
+  @media (max-width:640px) { .qd-header { padding-right:0; padding-bottom:0; } }
 }
 `;
 

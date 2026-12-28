@@ -271,6 +271,13 @@ const CSS_TEXT = `
 .sx-note { font-size:.82rem; padding:.5rem .7rem; border-radius:10px; background:rgba(245,158,11,.1); color:#92400e; margin-bottom:.6rem; }
 .sx-check { width:18px; height:18px; cursor:pointer; }
 @media (max-width: 767px) { .sx-num { text-align:right; } .sx-tot td:empty { display:none; } }
+/* iPhone dưới iOS 14.5: gap của khung flex không chạy, thay bằng lề (xem cuối shell.css) */
+@supports not (margin-inline: 0) {
+  .sx-toolbar { margin-right:-.5rem; margin-bottom:.25rem; }
+  .sx-toolbar > *, .sx-actions > * { margin-right:.5rem !important; margin-bottom:.5rem !important; }   /* !important: tiêu đề viết thẳng margin:0 */
+  .sx-toolbar > .vc-chip-group, .sx-toolbar > .sx-actions { margin-right:0 !important; margin-bottom:0 !important; }   /* ô con của chúng đã có lề */
+  .sx-mot-trang > input { margin-right:.35rem; }
+}
 `;
 
 function injectCss() {

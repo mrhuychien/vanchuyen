@@ -59,7 +59,10 @@
 .vc-app::before {
 	content: "";
 	position: fixed;
-	inset: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
 	z-index: 0;
 	pointer-events: none;
 	background: radial-gradient(circle at 8% 4%, var(--vc-accent-glow), transparent 40%),
@@ -818,7 +821,10 @@
 /* ── Modal ─────────────────────────────────────────────────────────────────── */
 .vc-modal-mount {
 	position: fixed;
-	inset: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
 	background: rgba(15, 23, 42, 0.5);
 	backdrop-filter: blur(4px);
 	-webkit-backdrop-filter: blur(4px);
@@ -938,7 +944,10 @@
 /* ── Loading + skeleton ────────────────────────────────────────────────────── */
 .vc-loading-mount {
 	position: fixed;
-	inset: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
 	background: rgba(15, 23, 42, 0.7);
 	backdrop-filter: blur(6px);
 	z-index: 10000;
@@ -1901,4 +1910,171 @@ a.vc-btn-ghost,
 a.vc-btn-success,
 a.vc-btn-danger {
 	text-decoration: none;
+}
+
+/* ── iPhone cũ ─────────────────────────────────────────────────────────────── */
+/* Chỉ Safari đời cũ đọc phần này, máy mới không đổi gì. Bộ kiểm: docs/verified/may_cu_check.py
+   và may_cu_ui_check.mjs.
+
+   Safari dưới 14.5 (iOS 13 – 14.4) chưa hiểu gap trong khung FLEX: các ô dính liền nhau. Thay bằng
+   lề của từng ô con; khe hẹp hơn 4px thì thôi. Không hỏi thẳng được (gap của lưới thì các máy đó
+   có), nên hỏi margin-inline: Safari có hai thứ đó từ cùng một bản. Thêm khung flex có gap thì thêm
+   vào đây; màn nào có CSS riêng (dieu-phoi, nhap-don, quy-dau, sx-theo-don, tong-quan, tra-cuoc)
+   thì thêm vào khối cùng tên trong CSS của màn đó. */
+@supports not (margin-inline: 0) {
+	/* biểu tượng, ô đánh dấu đứng trước chữ trần (chữ trần không nhận lề được) */
+	.vc-gap-1 > input {
+		margin-right: 0.25rem;
+	}
+	.vc-stop-addr > i {
+		margin-right: 4px;
+	}
+	.vc-photo-btn > i,
+	.vc-order-add-btn > i,
+	.vc-order-added > i,
+	.vc-xep-cta-btn > i {
+		margin-right: 0.4rem;
+	}
+	.vc-photo-btn > .vc-photo-badge {
+		margin-left: 0.4rem;
+	}
+	.vc-btn-primary > i,
+	.vc-btn-success > i,
+	.vc-btn-danger > i,
+	.vc-btn-ghost > i,
+	.vc-gap-2 > input[type="checkbox"] {
+		margin-right: 0.5rem;
+	}
+	#th-del > i {
+		margin-right: 0; /* nút chỉ có biểu tượng */
+	}
+	/* hàng ngang */
+	.vc-header-actions > :not(:last-child) {
+		margin-right: 0.4rem;
+	}
+	.vc-header-inner > .vc-icon-btn {
+		margin-right: 0.5rem;
+	}
+	.vc-header-inner > .vc-header-actions,
+	.vc-order-head > * + *,
+	.vc-photo-row > * + *,
+	.vc-modal-foot > * + *,
+	.vc-order-actions > * + *,
+	.vc-xe-sched-head > * + *,
+	.vc-th-actions > * + *,
+	.vc-gap-2 > * + * {
+		margin-left: 0.5rem;
+	}
+	.vc-xe-alert > * + * {
+		margin-left: 0.55rem;
+	}
+	.vc-th-diem-chon > * + * {
+		margin-left: 0.6rem;
+	}
+	.vc-pager > * + *,
+	.vc-xe-row > * + *,
+	.vc-gap-3 > * + * {
+		margin-left: 0.75rem;
+	}
+	.vc-view-banner > * + * {
+		margin-left: 1rem;
+	}
+	/* cột */
+	.vc-flex-col.vc-gap-1 > * + * {
+		margin-top: 0.25rem;
+	}
+	.vc-xe-lich > * + * {
+		margin-top: 0.3rem;
+	}
+	.vc-toast-mount > * + *,
+	.vc-empty > * + * {
+		margin-top: 0.5rem;
+	}
+	.vc-list > * + * {
+		margin-top: 0.6rem;
+	}
+	.vc-loading-mount > * + * {
+		margin-top: 1rem;
+	}
+	/* hàng tự xuống dòng: ô con lề phải + lề dưới, khung lùi lại đúng phần đó */
+	.vc-th-badges {
+		margin-bottom: -4px;
+	}
+	.vc-th-badges > * {
+		margin-left: 4px;
+		margin-bottom: 4px;
+	}
+	.vc-th-goi-y {
+		margin-right: -6px;
+		margin-bottom: -6px;
+	}
+	.vc-th-goi-y > * {
+		margin-right: 6px;
+		margin-bottom: 6px;
+	}
+	.vc-order-meta {
+		margin-right: -0.4rem;
+		margin-bottom: -0.4rem;
+	}
+	.vc-order-meta > * {
+		margin-right: 0.4rem;
+		margin-bottom: 0.4rem;
+	}
+	.vc-chip-group {
+		margin-right: -0.5rem;
+		margin-bottom: -0.5rem;
+	}
+	.vc-filters,
+	.vc-pill-nav {
+		margin-right: -0.5rem;
+		margin-bottom: 0.25rem;
+	}
+	.vc-filters.vc-mb-2 {
+		margin-bottom: 0;
+	}
+	.vc-risk-bar {
+		padding-right: 0.5rem;
+		padding-bottom: 0.2rem;
+	}
+	.vc-chip-group > *,
+	.vc-filters > *,
+	.vc-pill-nav > *,
+	.vc-risk-bar > * {
+		margin-right: 0.5rem;
+		margin-bottom: 0.5rem;
+	}
+	.vc-xe-toolbar {
+		margin-bottom: 0.1rem;
+	}
+	.vc-xe-toolbar > .vc-btn-primary {
+		margin-bottom: 0.5rem;
+	}
+	.vc-gap-2[style*="flex-wrap"] {
+		margin-right: -0.5rem;
+		margin-bottom: -0.5rem;
+	}
+	.vc-gap-2.vc-mb-3[style*="flex-wrap"] {
+		margin-bottom: 0.25rem;
+	}
+	.vc-gap-2[style*="flex-wrap"] > * {
+		margin: 0 0.5rem 0.5rem 0 !important; /* !important: tiêu đề viết thẳng margin:0 */
+	}
+	.vc-gap-2[style*="flex-wrap"] > .vc-field {
+		margin-bottom: 1.1rem !important; /* cộng cả lề dưới sẵn có của ô nhập */
+	}
+	@media (min-width: 768px) {
+		.vc-desktop-nav > * + *,
+		.vc-subnav-row > * + *,
+		.vc-nav-group-btn > .vc-nav-caret {
+			margin-left: 6px;
+		}
+		.vc-nav-group-btn > i:first-child {
+			margin-right: 6px;
+		}
+	}
+	@media (min-width: 900px) {
+		.vc-xe-list > * + * {
+			margin-top: 0; /* đã thành lưới */
+		}
+	}
 }

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """nav_nhom_check — MENU NGANG TRÊN CÙNG: nhóm "Đội xe" thu / mở, chạy thật trong Chromium.
 
-shell.js + import map của vc.html + shell.css thật, server giả mượn của `thu_hoi_ui_check`
+Thân trang của vc.html + shell.js + shell.css thật, server giả mượn của `thu_hoi_ui_check`
 (màn mở để thử là #/thu-hoi, đã có dữ liệu giả).
 
 ════════════════════════════════════════════════════════════════════════════
@@ -39,13 +39,13 @@ import threading
 from http.server import ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from thu_hoi_ui_check import build_page_parts, chromium_path, make_handler  # noqa: E402
+from thu_hoi_ui_check import build_page_body, chromium_path, make_handler  # noqa: E402
 
 NHOM = ["Xếp chuyến", "Tài khoản", "Chuyến của tôi", "Quản lý xe", "Trả cước"]
 NGOAI = ["Tổng quan", "Điều hành", "Nhập đơn", "SX theo đơn", "Sự cố", "Thu hồi"]
 DU_VAI_TRO = {"user": "ad@x", "full_name": "Quản trị", "is_dieu_hanh": True, "is_dieu_phoi": True,
-              "is_lai_xe": True, "is_admin": True, "assetVersion": "1"}
-LAI_XE = {"user": "lx@x", "full_name": "Hùng", "is_lai_xe": True, "driver_name": "DRV-A", "assetVersion": "1"}
+              "is_lai_xe": True, "is_admin": True}
+LAI_XE = {"user": "lx@x", "full_name": "Hùng", "is_lai_xe": True, "driver_name": "DRV-A"}
 KHOA = "vc_nav_mo_doi_xe"
 
 # Trạng thái menu đọc từ DOM: mục nào hiện, nhóm mở chưa, header cao bao nhiêu, nút tài khoản
@@ -224,8 +224,7 @@ def main():
     if not exe:
         return _bo_qua("không tìm thấy Chromium ở /opt/pw-browsers")
 
-    imap, body = build_page_parts()
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(imap, body))
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(build_page_body()))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     root = "http://127.0.0.1:%d" % srv.server_address[1]
     ok, bad = [], []

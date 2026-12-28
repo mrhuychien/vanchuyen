@@ -22,6 +22,10 @@ add_to_apps_screen = [
     }
 ]
 
+# Tệp giao diện của portal: /vc-assets/<phiên bản>/<tệp>. Phiên bản nằm trong đường dẫn nên cập nhật xong là
+# lần mở đầu đã nhận trọn bản mới, kể cả iPhone không hiểu import map (vanchuyen/asset_renderer.py).
+page_renderer = ["vanchuyen.asset_renderer.VcAssetRenderer"]
+
 # Sau khi cài: cấp DocPerm (KHÔNG ship qua fixtures — xem install.py)
 after_install = "vanchuyen.install.after_install"
 

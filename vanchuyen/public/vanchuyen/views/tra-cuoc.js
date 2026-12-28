@@ -145,6 +145,16 @@ const CSS = `
 .tc-pills { display:flex; gap:.4rem; margin-bottom:.6rem; flex-wrap:wrap; }
 .tc-pill { padding:.4rem .8rem; border-radius:999px; border:1.5px solid var(--vc-border,#e5e7eb); background:#fff; font-size:.8rem; font-weight:600; cursor:pointer; font-family:inherit; color:var(--vc-text,#1f2937); }
 .tc-pill.on { background:#6366f1; color:#fff; border-color:#6366f1; }
+/* iPhone dưới iOS 14.5: gap của khung flex không chạy, thay bằng lề (xem cuối shell.css) */
+@supports not (margin-inline: 0) {
+  .tc-card-flex > * + * { margin-left:1rem; }
+  .tc-order > * + * { margin-left:8px; }
+  .tc-cuoc-row { margin-right:-.5rem; margin-bottom:0; }
+  .tc-cuoc-row > * { margin-right:.5rem; margin-bottom:.5rem; }
+  .tc-pills { margin-right:-.4rem; margin-bottom:.2rem; }
+  .tc-pills > * { margin-right:.4rem; margin-bottom:.4rem; }
+  @media (max-width:560px){ .tc-card-flex > * + * { margin-left:0; margin-top:1rem; } }
+}
 `;
 
 function injectCss() {
@@ -176,10 +186,8 @@ export async function render({ container }) {
 		<div id="tc-day"></div>`;
 	S.selected = new Date().toISOString().split("T")[0]; // hiện sẵn chuyến hôm nay
 	// Phần đầu = port NGUYÊN trang mẫu Quản Trị Quỹ Dầu (chi tiền thủ công).
-	// Dynamic import kèm assetVersion để không bị cache bản cũ khi deploy.
 	try {
-		const av = (window.VC_CONTEXT && window.VC_CONTEXT.assetVersion) || Date.now();
-		const qd = await import(`./quy-dau.js?v=${av}`);
+		const qd = await import("./quy-dau.js");
 		qd.mountQuyDau(document.getElementById("tc-quydau"));
 	} catch (e) {
 		console.error("quy-dau", e);
@@ -282,7 +290,7 @@ function drawDay(trips) {
 	const tongNgay = trips.reduce((a, t) => a + Number(t.tong_cuoc || 0), 0);
 	box.innerHTML = `
 		<div class="vc-card vc-mb-3">
-			<div class="vc-flex" style="justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
+			<div class="vc-flex vc-items-center vc-justify-between vc-gap-2" style="flex-wrap:wrap">
 				<div class="vc-section-title" style="margin:0">🚚 ${trips.length} chuyến · ${escapeHtml(formatDate(S.selected))}</div>
 				<div style="font-weight:800">Tổng: ${formatCurrency(tongNgay)}</div>
 			</div>

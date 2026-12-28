@@ -33,8 +33,8 @@ SÁU CÁI LỖ MÀ BỘ KIỂM NÀY CANH
    chặng tổng đứng ở "Đã kiểm hàng" (nhận đủ theo phiếu) chờ kế toán; kế toán đã mở phiếu
    thì không lùi / không chuyển được nữa (cả trên Desk).
 
-Kèm hai luật vỏ portal: mọi module trong lib/ + components/ có trong import map
-(Luật vàng #1 frappe-portal-spa), và BUILD của shell khớp SHELL_BUILD của server.
+Kèm hai luật vỏ portal: BUILD của shell khớp SHELL_BUILD của server, route có file view thật.
+(Import tương đối, phiên bản trong đường dẫn: `may_cu_check`.)
 
 Chạy KHÔNG CẦN BENCH:
     python3 docs/verified/thu_hoi_check.py   # exit 0 = đạt
@@ -409,13 +409,7 @@ def main():
 
     # ── 7 ──────────────────────────────────────────────────────────────────
     print("-" * 78)
-    print("── 7. Vỏ portal: import map đủ module dùng chung, BUILD khớp ──────────")
-    html = open(os.path.join(REPO, "vanchuyen", "www", "vc.html"), encoding="utf-8").read()
-    for sub in ("lib", "components"):
-        for fn in sorted(os.listdir(os.path.join(PUB, sub))):
-            if fn.endswith(".js"):
-                url = f"/assets/vanchuyen/vanchuyen/{sub}/{fn}"
-                check(f"import map có {sub}/{fn}", f'"{url}": "{url}?v=' in html)
+    print("── 7. Vỏ portal: BUILD khớp, route có file view ────────────────────────")
     shell = open(os.path.join(PUB, "shell.js"), encoding="utf-8").read()
     vcpy = open(os.path.join(REPO, "vanchuyen", "www", "vc.py"), encoding="utf-8").read()
     b1 = re.search(r'const BUILD = "([^"]+)"', shell)

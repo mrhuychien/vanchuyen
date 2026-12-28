@@ -47,6 +47,12 @@ const CSS_TEXT = `
 .tq-drv-rank { width:26px; height:26px; border-radius:50%; background:var(--vc-gray-100,#f1f5f9); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.8rem; flex-shrink:0; }
 .tq-drv-name { flex:1; min-width:0; font-weight:600; font-size:.88rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .tq-drv-meta { font-size:.75rem; color:var(--vc-muted,#6b7280); text-align:right; white-space:nowrap; }
+/* iPhone dưới iOS 14.5: gap của khung flex không chạy, thay bằng lề (xem cuối shell.css) */
+@supports not (margin-inline: 0) {
+  .tq-periods { margin-right:-.4rem; margin-bottom:.5rem; }
+  .tq-periods > * { margin-right:.4rem; margin-bottom:.4rem; }
+  .tq-drv > * + * { margin-left:.6rem; }
+}
 `;
 
 function injectCss() {

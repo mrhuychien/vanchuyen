@@ -12,7 +12,7 @@ Build theo **kiểu NPP** (phương pháp nextcode + skills `frappe-*`). Brief �
 - **Data model**: DocType mới `Chuyen Xe` (+ child `Chuyen Xe Don Hang`) + 8 Custom Field ship qua fixtures
   (3 field app tự đặt: xếp chuyến / thể tích khả dụng / tài khoản portal; 5 field STAMP vận chuyển:
   chuyến xe, lái xe, tên + SĐT lái xe, xe — vanchuyen tạo & sở hữu khi cài).
-- **Portal SPA** `/vc` (vanilla JS no-build, hash router, import map cache-bust) — cho Điều Phối & Lái Xe.
+- **Portal SPA** `/vc` (vanilla JS no-build, hash router, phiên bản nằm trong đường dẫn tệp) — cho Điều Phối & Lái Xe.
   Menu ngang trên máy tính gom Xếp chuyến · Tài khoản · Chuyến của tôi · Quản lý xe · Trả cước vào
   nhóm **Đội xe**: bấm để mở thành hàng thứ hai dưới header, bấm lại để thu; nhớ theo từng máy,
   mặc định thu lại. Thanh dưới trên điện thoại giữ nguyên.
@@ -88,6 +88,31 @@ chưa mở phiếu.
 Thiết kế đầy đủ: [`docs/thu-hoi/blueprint-thu-hoi.md`](docs/thu-hoi/blueprint-thu-hoi.md).
 Cài / cập nhật bản này cần `bench --site <site> migrate`.
 
+## Portal chạy đúng trên iPhone cũ
+
+- **Trước đây hỏng gì**: `/vc` dựa vào import map để lấy bản mới của các tệp dùng chung (`lib/`, `components/`).
+  iPhone dưới iOS 16.4 không hiểu import map: cập nhật xong, máy đó chạy lẫn tệp mới với tệp cũ còn trong bộ nhớ đệm.
+  Dưới iOS 15.4, màn Nhập đơn không đọc được pdf.js 3.11: file Lotte nhiều đơn không tách được đơn. Dưới iOS 14.5,
+  hộp thoại không phủ màn hình (`inset`), các ô trong hàng dính liền nhau (`gap` của khung flex).
+- **Giờ thế nào**:
+  - Phiên bản nằm trong **đường dẫn**: trang nạp mọi tệp từ `/vc-assets/<phiên bản>/…` (`vanchuyen/asset_renderer.py`),
+    phiên bản là băm nội dung của chính các tệp đó. Import tương đối trong JS tự mang theo, nên cập nhật xong thì **lần
+    mở đầu đã là bản mới** trên mọi máy; giữa hai lần cập nhật không phải tải lại tệp nào.
+  - Hộp thoại viết bằng `top / right / bottom / left`. Khung flex có `gap` có thêm lề thay thế trong
+    `@supports not (margin-inline: 0)`: chỉ máy cũ mới đọc, máy mới không đổi gì.
+  - Nhập đơn: máy không đọc được pdf.js 3.11 thì dùng bản 2.16, ra cùng chữ và cùng số trang.
+  - Máy dưới iOS 13.4 không đọc được mã của portal: trang nói đúng lý do thay vì để trắng.
+- **Khi viết thêm mã**:
+  - import luôn **tương đối** (`"../lib/dom.js"`), không gắn `?v=`: gắn là một module chạy thành hai bản. Thêm tệp mới thì
+    không phải khai ở đâu nữa.
+  - Đừng dời tệp khỏi `vanchuyen/public/vanchuyen`: tab mở từ trước lần cập nhật còn xin tệp ở `/assets/vanchuyen/vanchuyen/…`.
+  - Khung flex mới có `gap` thì thêm lề thay thế ở cuối `shell.css`, hoặc trong khối cùng tên của màn có CSS riêng (Điều hành,
+    Nhập đơn, Quỹ dầu, SX theo đơn, Tổng quan, Trả cước); `may_cu_check.py` nêu tên khung nào còn thiếu.
+- **Bộ kiểm** (hai dòng cuối của danh sách verify bên dưới): đã thử phá 72 kiểu, kiểu nào cũng làm bộ kiểm đỏ.
+- **Giới hạn**: cần iOS 13.4 trở lên. Chưa thử trên bench thật và iPhone thật.
+- Cập nhật bản này: `bench build --app vanchuyen` → `bench restart` (không cần migrate). Trang tự bỏ danh sách hook cũ trong
+  Redis nên không cần `clear-cache`.
+
 ## Verify trước khi ship
 
 ```bash
@@ -106,6 +131,8 @@ python3 docs/verified/sx_theo_don_ui_check.py        # màn SX theo đơn trong 
 python3 docs/verified/sx_theo_don_mutation_check.py  # thử phá từng chốt — mỗi chỗ phải làm bộ kiểm ĐỎ
 python3 docs/verified/desk_icon_check.py     # ô "Vận chuyển" trên trang chủ Desk (FRAPPE_SRC=… chạy cả apps.py thật)
 python3 docs/verified/desk_icon_mutation_check.py
+python3 docs/verified/may_cu_check.py        # iPhone cũ: CSS, JS, import, phiên bản trong đường dẫn (renderer thật)
+node docs/verified/may_cu_ui_check.mjs       # iPhone cũ trong Chromium: cập nhật rồi mở lại, hộp thoại, khe giữa các ô, Nhập đơn
 ```
 
 `docs/verified/` là bộ kiểm chạy độc lập bằng bộ giả `frappe`: mỗi script mở đầu

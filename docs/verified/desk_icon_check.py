@@ -39,6 +39,9 @@ import types
 import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import asset_gia  # noqa: E402
+
 REPO = os.path.dirname(os.path.dirname(HERE))
 APP = os.path.join(REPO, "vanchuyen")
 HOOKS = os.path.join(APP, "hooks.py")
@@ -142,6 +145,7 @@ def nap_frappe_gia():
     u.get_fullname = lambda user: user
     fr.utils = u
     sys.modules["frappe"], sys.modules["frappe.utils"] = fr, u
+    asset_gia.website(fr)  # www/vc.py nạp vanchuyen/asset_renderer.py
     if REPO not in sys.path:
         sys.path.insert(0, REPO)
     return fr

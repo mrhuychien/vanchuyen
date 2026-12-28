@@ -1,21 +1,16 @@
-// Shell portal /vc — hash router, nav theo role, cache-bust view động, build handshake.
+// Shell portal /vc — hash router, nav theo role, build handshake.
+//
+// Phiên bản nằm trong ĐƯỜNG DẪN (/vc-assets/<phiên bản>/shell.js — vanchuyen/asset_renderer.py) nên mọi import, tĩnh hay động, viết
+// TƯƠNG ĐỐI là tự mang theo phiên bản. Đừng gắn thêm ?v=: tệp vừa import tĩnh vừa nạp động sẽ chạy thành hai bản.
 import { parseHash, matchRoute, go } from "./lib/router.js";
 import { escapeHtml } from "./lib/format.js";
 import { skeleton } from "./lib/dom.js";
 
 // Build marker (Luật vàng #2): so với VC_CONTEXT.shellBuild để phát hiện shell cũ do cache.
-const BUILD = "2026-11-30-p7-sx1";
+const BUILD = "2026-12-28-p8-duongdan";
 window.APP = { build: BUILD };
 
 const CTX = window.VC_CONTEXT || {};
-const ASSET_V = CTX.assetVersion || Date.now();
-const BASE = "/assets/vanchuyen/vanchuyen/";
-
-function withV(p) {
-	// p là './views/x.js' → /assets/.../views/x.js?v=ASSET_V
-	const abs = BASE + p.replace(/^\.\//, "");
-	return abs + (abs.includes("?") ? "&" : "?") + "v=" + ASSET_V;
-}
 
 const ROUTES = [
 	{ path: "/xep-chuyen", module: "./views/xep-chuyen.js", label: "Xếp chuyến", icon: "fa-boxes-packing", roles: ["dieu_phoi"] },
@@ -273,7 +268,7 @@ async function render() {
 	const view = document.getElementById("vc-view");
 	view.innerHTML = skeleton(120, 3);
 	try {
-		const mod = await import(withV(m.route.module));
+		const mod = await import(m.route.module);
 		await mod.render({ container: view, params: m.params, query });
 	} catch (e) {
 		console.error(e);

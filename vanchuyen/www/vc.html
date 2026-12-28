@@ -1,5 +1,10 @@
 {% extends "templates/web.html" %}
 
+{# asset_base = /vc-assets/<phiên bản> (vanchuyen/asset_renderer.py). Phiên bản nằm trong đường dẫn nên mọi import tương đối trong JS
+   tự mang theo, không cần ?v= hay import map (iPhone dưới iOS 16.4 không có). Vế sau chỉ dùng lúc vừa kéo mã mới mà chưa khởi động
+   lại: vc.py đang chạy là bản cũ, chưa đưa asset_base. #}
+{%- set base = asset_base or "/assets/vanchuyen/vanchuyen" -%}
+
 {% block title %}Vận chuyển{% endblock %}
 
 {% block head_include %}
@@ -9,25 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-<link rel="stylesheet" href="/assets/vanchuyen/vanchuyen/shell.css?v={{ vc_context.assetVersion }}" />
-
-{# Luật vàng #1: import map remap MỌI shared module (lib + components) sang ?v= #}
-<script type="importmap">
-{
-  "imports": {
-    "/assets/vanchuyen/vanchuyen/lib/format.js": "/assets/vanchuyen/vanchuyen/lib/format.js?v={{ vc_context.assetVersion }}",
-    "/assets/vanchuyen/vanchuyen/lib/dom.js": "/assets/vanchuyen/vanchuyen/lib/dom.js?v={{ vc_context.assetVersion }}",
-    "/assets/vanchuyen/vanchuyen/lib/router.js": "/assets/vanchuyen/vanchuyen/lib/router.js?v={{ vc_context.assetVersion }}",
-    "/assets/vanchuyen/vanchuyen/lib/api.js": "/assets/vanchuyen/vanchuyen/lib/api.js?v={{ vc_context.assetVersion }}",
-    "/assets/vanchuyen/vanchuyen/lib/anh.js": "/assets/vanchuyen/vanchuyen/lib/anh.js?v={{ vc_context.assetVersion }}",
-    "/assets/vanchuyen/vanchuyen/components/toast.js": "/assets/vanchuyen/vanchuyen/components/toast.js?v={{ vc_context.assetVersion }}",
-    "/assets/vanchuyen/vanchuyen/components/modal.js": "/assets/vanchuyen/vanchuyen/components/modal.js?v={{ vc_context.assetVersion }}",
-    "/assets/vanchuyen/vanchuyen/components/confirm.js": "/assets/vanchuyen/vanchuyen/components/confirm.js?v={{ vc_context.assetVersion }}",
-    "/assets/vanchuyen/vanchuyen/components/data-table.js": "/assets/vanchuyen/vanchuyen/components/data-table.js?v={{ vc_context.assetVersion }}",
-    "/assets/vanchuyen/vanchuyen/components/thu-hoi-ui.js": "/assets/vanchuyen/vanchuyen/components/thu-hoi-ui.js?v={{ vc_context.assetVersion }}"
-  }
-}
-</script>
+<link rel="stylesheet" href="{{ base }}/shell.css" />
 
 <script>
 	window.VC_CONTEXT = {{ vc_context | tojson }};
@@ -64,6 +51,12 @@
 		<div class="vc-loading-text">Đang xử lý…</div>
 	</div>
 </div>
-<script type="module" src="/assets/vanchuyen/vanchuyen/shell.js?v={{ vc_context.assetVersion }}"></script>
+<script type="module" src="{{ base }}/shell.js"></script>
+<script>
+	// iPhone dưới iOS 13.4 không đọc được ?. và ?? trong mã của portal: trang sẽ trắng, phải nói đúng lý do.
+	try { new Function('a?.b ?? c'); } catch (e) {
+		if (e instanceof SyntaxError) document.getElementById('vc-view').innerHTML = '<div class="vc-empty"><div class="vc-empty-title">Máy này quá cũ nên không mở được portal</div><p class="vc-text-muted">iPhone cần iOS 13.4 trở lên. Cập nhật phần mềm của máy hoặc dùng máy khác.</p></div>';
+	}
+</script>
 {% endif %}
 {% endblock %}

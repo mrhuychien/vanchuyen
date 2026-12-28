@@ -36,7 +36,7 @@ NHỮNG ĐIỀU LỊCH ÂM HỨA
     HTTP, không request nào ra ngoài.
 
 Cách chạy phần lịch: cắt khối `// ===== LUNAR =====` … `// ===== HẾT LUNAR =====` của quy-dau.js ra một .mjs tạm (thêm
-dòng export), chạy bằng node cho MỌI ngày 1900–2100 rồi so. Phần giao diện: shell.js + import map của vc.html +
+dòng export), chạy bằng node cho MỌI ngày 1900–2100 rồi so. Phần giao diện: thân trang của vc.html + shell.js +
 shell.css thật (dựng trang bằng hàm của `thu_hoi_ui_check`), chỉ `frappe.call` là giả; trình duyệt lái bằng playwright
 của NODE — máy kiểm có playwright cho node (bộ giao diện của bc cũng dùng) chứ không có cho Python. Không mở cổng nào:
 mọi request do playwright trả thẳng từ đĩa, request ra ngoài bị chặn và ghi lại.
@@ -66,7 +66,7 @@ from datetime import date, timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from thu_hoi_ui_check import DIEU_HANH, PUB, build_page_parts, chromium_path, page_html  # noqa: E402
+from thu_hoi_ui_check import BASE, DIEU_HANH, PUB, build_page_body, chromium_path, page_html  # noqa: E402
 
 QUY_DAU = os.path.join(PUB, "views", "quy-dau.js")
 DAU_KHOI, CUOI_KHOI = "// ===== LUNAR =====", "// ===== HẾT LUNAR ====="
@@ -460,8 +460,8 @@ import path from "path";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
-const [exe, dir, pub, shots] = process.argv.slice(2);
-const GOC = "http://quy-dau.test", BASE = "/assets/vanchuyen/vanchuyen/";
+const [exe, dir, pub, BASE, shots] = process.argv.slice(2);
+const GOC = "http://quy-dau.test";
 const LOAI = { ".js": "text/javascript", ".css": "text/css" };
 const LUOI = () => ({
 	thang: document.getElementById("qd-cal-month-year").textContent.trim(),
@@ -621,12 +621,11 @@ def chay_giao_dien(node, tmp, shots):
         return None, "node chưa có playwright (require('playwright') không được)"
     shell = open(os.path.join(PUB, "shell.js"), encoding="utf-8").read()
     build = re.search(r'const BUILD = "([^"]+)"', shell).group(1)
-    imap, body = build_page_parts()
-    for ten, noi_dung in (("page.html", page_html(imap, body, dict(DIEU_HANH, shellBuild=build))),
+    for ten, noi_dung in (("page.html", page_html(build_page_body(), dict(DIEU_HANH, shellBuild=build))),
                           ("mock.js", MOCK_JS), ("giao_dien.mjs", GIAO_DIEN_JS)):
         with open(os.path.join(tmp, ten), "w", encoding="utf-8") as f:
             f.write(noi_dung)
-    p = subprocess.run([node, "giao_dien.mjs", exe, tmp, os.path.abspath(PUB), os.path.abspath(shots) if shots else ""],
+    p = subprocess.run([node, "giao_dien.mjs", exe, tmp, os.path.abspath(PUB), BASE + "/", os.path.abspath(shots) if shots else ""],
                        cwd=tmp, capture_output=True, text=True, timeout=300)
     try:
         return json.loads(p.stdout), None

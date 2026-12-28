@@ -45,7 +45,6 @@ DIEU_PHOI = os.path.join(REPO, "vanchuyen/public/vanchuyen/views/dieu-phoi.js")
 FORMAT = os.path.join(REPO, "vanchuyen/public/vanchuyen/lib/format.js")
 SHELL = os.path.join(REPO, "vanchuyen/public/vanchuyen/shell.js")
 VCPY = os.path.join(REPO, "vanchuyen/www/vc.py")
-VCHTML = os.path.join(REPO, "vanchuyen/www/vc.html")
 
 ok_all = True
 
@@ -423,7 +422,7 @@ def main():
     check("khối đơn không bị cắt ngang trang khi in liền", ".ct{break-inside:avoid;page-break-inside:avoid;" in h)
 
     # ── 5. Vỏ portal ───────────────────────────────────────────────────
-    muc("5. Tab có trong shell cho Điều hành; BUILD khớp; import nằm trong import map")
+    muc("5. Tab có trong shell cho Điều hành; BUILD khớp; import trỏ tới tệp có thật")
     shell = open(SHELL, encoding="utf-8").read()
     check("route /sx-theo-don → views/sx-theo-don.js, vai trò Điều hành",
           '{ path: "/sx-theo-don", module: "./views/sx-theo-don.js", label: "SX theo đơn", icon: "fa-industry", '
@@ -433,9 +432,8 @@ def main():
     check("BUILD (shell.js) == SHELL_BUILD (vc.py)", b1 and b2 and b1.group(1) == b2.group(1),
           f"{b1 and b1.group(1)} / {b2 and b2.group(1)}")
     imp = re.findall(r'^import .*? from "\.\./(.+?)";', open(VIEW, encoding="utf-8").read(), flags=re.M)
-    vchtml = open(VCHTML, encoding="utf-8").read()
-    check("mọi module dùng chung view import đều có trong import map (Luật vàng #1)",
-          imp and all(f'"/assets/vanchuyen/vanchuyen/{m}"' in vchtml for m in imp), str(imp))
+    check("mọi module dùng chung view import đều có thật",
+          imp and all(os.path.isfile(os.path.join(os.path.dirname(SHELL), m)) for m in imp), str(imp))
     dp = open(DIEU_PHOI, encoding="utf-8").read()
     src = re.search(r'XLSX_SRC = "([^"]+)"', open(VIEW, encoding="utf-8").read())
     check("Excel dùng CÙNG thư viện, cùng bản với màn Điều hành", src and src.group(1) in dp)

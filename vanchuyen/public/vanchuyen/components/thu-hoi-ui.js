@@ -1,6 +1,5 @@
 // Mảnh giao diện dùng chung của THU HỒI HÀNG: huy hiệu chặng + thanh 7 nấc.
-// Nằm ở components/ (có trong import map) chứ không export từ một view: view import
-// view khác theo đường tương đối là ăn bản cache cũ của /assets (Luật vàng #1).
+// Nằm ở components/ vì màn danh sách và màn chi tiết cùng dùng: view không import view khác.
 import { escapeHtml } from "../lib/format.js";
 
 // Fallback khi server cũ chưa trả `chang_list` — nguồn thật là lo_thu_hoi.CHANG.

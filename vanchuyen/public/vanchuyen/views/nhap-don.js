@@ -10,6 +10,9 @@ import { showModal, closeModal } from "../components/modal.js";
 
 const PDFJS_SRC = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
 const PDFJS_WORKER = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+// Bản 3.11 cần Safari 15.4 (thuộc tính lớp, structuredClone). Máy cũ hơn không nạp được nó thì file Lotte nhiều đơn bị gửi
+// nguyên cả file, đọc ra MỘT đơn, các đơn còn lại mất im lặng — nên máy đó dùng bản "legacy" 2.16.
+const PDFJS_CU = "https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/legacy/build/";
 const JSZIP_SRC = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
 const PDFLIB_SRC = "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js";
 
@@ -36,8 +39,13 @@ function loadScript(src) {
 }
 async function ensureLibs() {
 	if (!window.pdfjsLib) {
-		await loadScript(PDFJS_SRC);
-		if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
+		let worker = PDFJS_WORKER;
+		if (window.structuredClone) await loadScript(PDFJS_SRC);
+		if (!window.pdfjsLib) {
+			worker = PDFJS_CU + "pdf.worker.min.js";
+			await loadScript(PDFJS_CU + "pdf.min.js");
+		}
+		if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = worker;
 	}
 	if (!window.JSZip) await loadScript(JSZIP_SRC);
 }
@@ -80,6 +88,13 @@ const CSS_TEXT = `
 .nd-result a { color:#6366f1; font-weight:600; text-decoration:none; }
 .nd-modal-form { display:grid; grid-template-columns:1fr 1fr; gap:.75rem; margin-bottom:1rem; }
 @media (max-width:600px){ .nd-modal-form { grid-template-columns:1fr; } }
+/* iPhone dưới iOS 14.5: gap của khung flex không chạy, thay bằng lề (xem cuối shell.css) */
+@supports not (margin-inline: 0) {
+  .nd-retailers { margin-bottom:-.35rem; }
+  .nd-retailers > * { margin:0 .175rem .35rem; }
+  .nd-file > * + * { margin-left:.6rem; }
+  .nd-list > * + * { margin-top:.5rem; }
+}
 `;
 
 function injectCss() {
@@ -124,7 +139,7 @@ export async function render({ container }) {
 		</div>
 
 		<div class="vc-card vc-mb-3" id="nd-files-card" style="display:none">
-			<div class="vc-flex" style="justify-content:space-between;align-items:center;margin-bottom:.75rem;flex-wrap:wrap;gap:.5rem">
+			<div class="vc-flex vc-items-center vc-justify-between vc-gap-2 vc-mb-3" style="flex-wrap:wrap">
 				<div class="vc-section-title" style="margin:0">📦 Đơn hàng (<span id="nd-count">0</span>)</div>
 				<button class="vc-btn-primary" id="nd-process-all" disabled><i class="fas fa-bolt"></i> Xử lý tất cả</button>
 			</div>
@@ -193,10 +208,15 @@ async function handleFiles(fileList) {
 	showToast(`Đã thêm ${filesQueue.length} đơn`, "success");
 }
 
+// Safari dưới 14 chưa có file.arrayBuffer(): đọc qua Response thì máy nào cũng được.
+function docTep(file) {
+	return new Response(file).arrayBuffer();
+}
+
 async function pdfDoc(file) {
 	const key = `${file.name}_${file.size}`;
 	if (pdfCache.has(key)) return pdfCache.get(key);
-	const buf = await file.arrayBuffer();
+	const buf = await docTep(file);
 	const doc = await window.pdfjsLib.getDocument({ data: buf }).promise;
 	pdfCache.set(key, doc);
 	return doc;
@@ -298,7 +318,7 @@ async function subPdfBase64(file, pages) {
 	const key = `${file.name}_${file.size}`;
 	let src = pdfLibCache.get(key);
 	if (!src) {
-		src = await window.PDFLib.PDFDocument.load(await file.arrayBuffer());
+		src = await window.PDFLib.PDFDocument.load(await docTep(file));
 		pdfLibCache.set(key, src);
 	}
 	const out = await window.PDFLib.PDFDocument.create();

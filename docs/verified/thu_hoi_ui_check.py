@@ -3,7 +3,7 @@
 """thu_hoi_ui_check — MÀN THU HỒI chạy thật trong Chromium (portal /vc thật, server giả).
 
 `thu_hoi_check` canh server (địa chỉ của khách, khóa kế toán, đuôi file, proxy). Bộ này canh
-cái người điều hành BẤM: shell.js + import map của vc.html + shell.css thật, chỉ
+cái người điều hành BẤM: thân trang của vc.html + shell.js + shell.css thật, chỉ
 `frappe.call` là giả — trả đúng hình dạng JSON của `vanchuyen.api.thu_hoi.*`.
 
 ════════════════════════════════════════════════════════════════════════════
@@ -46,7 +46,7 @@ from urllib.parse import parse_qs, urlparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 PUB = os.path.join(REPO, "vanchuyen", "public", "vanchuyen")
-BASE = "/assets/vanchuyen/vanchuyen"
+BASE = "/vc-assets/thu"  # như asset_base của vc.py: phiên bản nằm trong đường dẫn
 PNG_1x1 = bytes.fromhex(
     "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
     "1f15c4890000000d49444154789c63f8cfc0f01f0005000201e0e2a5b10000000049454e44ae426082"
@@ -76,21 +76,17 @@ def _bo_qua(msg):
     return 0
 
 
-def build_page_parts():
-    """(import map, thân trang) lấy NGUYÊN từ vc.html — test đúng cái sẽ ship."""
+def build_page_body():
+    """Thân trang lấy NGUYÊN từ vc.html — test đúng cái sẽ ship."""
     src = open(os.path.join(REPO, "vanchuyen", "www", "vc.html"), encoding="utf-8").read()
-    v = "{{ vc_context.assetVersion }}"
-    imap = re.search(r'<script type="importmap">(.*?)</script>', src, re.S).group(1).replace(v, "1")
-    body = re.search(r"\{% else %\}(.*?)\{% endif %\}", src, re.S).group(1).replace(v, "1")
-    return imap, body
+    return re.search(r"\{% else %\}(.*?)\{% endif %\}", src, re.S).group(1).replace("{{ base }}", BASE)
 
 
-def page_html(imap, body, ctx):
+def page_html(body, ctx):
     return (
         '<!doctype html><html><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">'
         f'<link rel="stylesheet" href="{BASE}/shell.css">'
-        f'<script type="importmap">{imap}</script>'
         f"<script>window.VC_CONTEXT = {json.dumps(ctx, ensure_ascii=False)};</script>"
         '<script src="/mock.js"></script>'
         f"</head><body>{body}</body></html>"
@@ -182,7 +178,7 @@ UPLOADS = []  # tên file nhận được ở upload_dinh_kem
 CTYPE = {".js": "text/javascript", ".css": "text/css"}
 
 
-def make_handler(imap, body):
+def make_handler(body):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_a):
             pass
@@ -199,7 +195,7 @@ def make_handler(imap, body):
             u = urlparse(self.path)
             if u.path == "/page":
                 ctx = json.loads(parse_qs(u.query)["ctx"][0])
-                return self._send(200, page_html(imap, body, ctx), "text/html; charset=utf-8")
+                return self._send(200, page_html(body, ctx), "text/html; charset=utf-8")
             if u.path == "/mock.js":
                 return self._send(200, MOCK_JS, "text/javascript")
             if u.path == "/x.jpg":
@@ -231,8 +227,8 @@ def make_handler(imap, body):
 
 
 DIEU_HANH = {"user": "dh@x", "full_name": "Điều hành", "is_dieu_hanh": True, "is_dieu_phoi": False,
-             "is_lai_xe": False, "is_admin": False, "assetVersion": "1"}
-LAI_XE = {"user": "lx@x", "full_name": "Hùng", "is_lai_xe": True, "driver_name": "DRV-A", "assetVersion": "1"}
+             "is_lai_xe": False, "is_admin": False}
+LAI_XE = {"user": "lx@x", "full_name": "Hùng", "is_lai_xe": True, "driver_name": "DRV-A"}
 
 
 def run(pw, exe, root, shots, ok, bad):
@@ -519,8 +515,7 @@ def main():
     if not exe:
         return _bo_qua("không tìm thấy Chromium ở /opt/pw-browsers")
 
-    imap, body = build_page_parts()
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(imap, body))
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(build_page_body()))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     root = "http://127.0.0.1:%d" % srv.server_address[1]
     ok, bad = [], []
