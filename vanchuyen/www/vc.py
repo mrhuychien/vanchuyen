@@ -6,7 +6,7 @@ import frappe
 from vanchuyen.api.guards import vai_tro_vc
 from vanchuyen.asset_renderer import asset_base
 
-SHELL_BUILD = "2026-12-28-p8-duongdan"
+SHELL_BUILD = "2026-12-29-p9-bao-loi"
 
 
 def get_context(context):

@@ -4,6 +4,7 @@
 //   - vanchuyen.api.dieu_hanh.get_items_for_export    (thay N+1 frappe.client.get + get_value)
 //   - vanchuyen.api.dieu_hanh.bulk_update_van_chuyen  (thay vòng lặp set_value)
 // XLSX lazy-load. Field production đọc qua alias ASCII do API trả (F trỏ alias).
+import { call, errText } from "../lib/api.js";
 
 // ── CSS gốc (prefix rvhg-, không đụng vc-) — inject 1 lần ────────────────────
 const CSS_TEXT = `
@@ -484,9 +485,7 @@ const regionMapping = {
 };
 
 function callMethod(method, args) {
-	return new Promise((resolve, reject) => {
-		window.frappe.call({ method, args, callback: (r) => resolve(r ? r.message : undefined), error: (e) => reject(e) });
-	});
+	return call(method, args); // lib/api.js: luôn kết thúc, kể cả hết phiên / máy chủ lỗi / mất mạng
 }
 
 function loadXLSX() {
@@ -996,7 +995,7 @@ function fetchNextPage() {
 			isLoading = false;
 			hasMoreData = false;
 			console.error("Load error:", err);
-			showToast("Lỗi tải dữ liệu - kiểm tra Console", "error");
+			showToast("Không tải được dữ liệu: " + errText(err), "error");
 			return false;
 		});
 }
@@ -1348,7 +1347,7 @@ function openSuCoModal(siName) {
 			console.error(e);
 			btn.disabled = false;
 			btn.textContent = "🚨 Tạo sự cố";
-			showToast("Lỗi tạo sự cố — kiểm tra Console", "error");
+			showToast("Lỗi tạo sự cố: " + errText(e), "error");
 		}
 	});
 }

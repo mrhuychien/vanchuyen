@@ -109,9 +109,24 @@ Cài / cập nhật bản này cần `bench --site <site> migrate`.
   - Khung flex mới có `gap` thì thêm lề thay thế ở cuối `shell.css`, hoặc trong khối cùng tên của màn có CSS riêng (Điều hành,
     Nhập đơn, Quỹ dầu, SX theo đơn, Tổng quan, Trả cước); `may_cu_check.py` nêu tên khung nào còn thiếu.
 - **Bộ kiểm** (hai dòng cuối của danh sách verify bên dưới): đã thử phá 72 kiểu, kiểu nào cũng làm bộ kiểm đỏ.
-- **Giới hạn**: cần iOS 13.4 trở lên. Chưa thử trên bench thật và iPhone thật.
+- **Giới hạn**: cần iOS 13.4 trở lên. Đã chạy trên bench thật (Frappe 16.68 + ERPNext 16.64, 29/12/2026): trang và mọi tệp
+  `/vc-assets/…` lên đúng, kể cả đổi từ bản cũ sang mà chỉ khởi động lại. Chưa thử trên iPhone thật.
 - Cập nhật bản này: `bench build --app vanchuyen` → `bench restart` (không cần migrate). Trang tự bỏ danh sách hook cũ trong
   Redis nên không cần `clear-cache`.
+
+## Gọi máy chủ: lỗi gì cũng nói ra, nút Lưu không khoá chết
+
+- **Trước đây hỏng gì** ("không xếp chuyến xe được"): `/vc` là trang www, `frappe.call` ở đó không báo lỗi về cho app. Frappe
+  tới 16.49 không báo kiểu nào, kể cả lời từ chối bình thường ("Quá tải 124%…", "đã xếp ở chuyến khác…"); từ 16.50 chỉ báo
+  riêng loại đó. Hết phiên đăng nhập, app chặn quyền, máy chủ lỗi 500 (vd. cập nhật quên `migrate`), đang khởi động lại, mất
+  mạng: app không hay biết, nút **Lưu & Xuất chuyến** khoá luôn không một chữ báo, còn lúc mở màn thì xoay mãi.
+- **Giờ thế nào** (`public/vanchuyen/lib/api.js`): mọi lời gọi đều kết thúc với câu tiếng Việt nói đúng chuyện gì; lỗi 500 kèm
+  loại lỗi trong ngoặc để quản trị biết sửa. Mã bảo mật của trang đã cũ thì tự lấy mã mới rồi gọi lại một lần, không mất đơn đã
+  chọn. Hết phiên thì hiện thanh đỏ **bấm vào đây để đăng nhập lại**, đơn đã chọn còn trên màn. Quá 2 phút rưỡi máy chủ không
+  trả lời thì thôi đợi.
+- **Khi viết thêm mã**: gọi máy chủ qua `call` / `upload` của `lib/api.js`, hiện lỗi bằng `errText`; đừng gọi thẳng
+  `window.frappe.call`.
+- Cập nhật bản này: `bench build --app vanchuyen` → `bench restart` (không cần migrate).
 
 ## Verify trước khi ship
 
@@ -133,6 +148,8 @@ python3 docs/verified/desk_icon_check.py     # ô "Vận chuyển" trên trang c
 python3 docs/verified/desk_icon_mutation_check.py
 python3 docs/verified/may_cu_check.py        # iPhone cũ: CSS, JS, import, phiên bản trong đường dẫn (renderer thật)
 node docs/verified/may_cu_ui_check.mjs       # iPhone cũ trong Chromium: cập nhật rồi mở lại, hộp thoại, khe giữa các ô, Nhập đơn
+python3 docs/verified/bao_loi_api_check.py   # mọi kiểu hỏng khi gọi máy chủ đều kết thúc và nói ra (Chromium)
+python3 docs/verified/bao_loi_api_mutation_check.py  # thử phá 17 kiểu, chạy trên bản chép riêng
 ```
 
 `docs/verified/` là bộ kiểm chạy độc lập bằng bộ giả `frappe`: mỗi script mở đầu

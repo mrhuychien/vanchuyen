@@ -7,7 +7,7 @@ import { escapeHtml } from "./lib/format.js";
 import { skeleton } from "./lib/dom.js";
 
 // Build marker (Luật vàng #2): so với VC_CONTEXT.shellBuild để phát hiện shell cũ do cache.
-const BUILD = "2026-12-28-p8-duongdan";
+const BUILD = "2026-12-29-p9-bao-loi";
 window.APP = { build: BUILD };
 
 const CTX = window.VC_CONTEXT || {};
@@ -203,7 +203,9 @@ function toggleAccount() {
 	document.body.appendChild(menu);
 	document.getElementById("vc-logout").onclick = () => {
 		if (window.frappe && window.frappe.call) {
-			window.frappe.call({ method: "logout", callback: () => (location.href = "/login") });
+			const ra = () => (location.href = "/login");
+			const yc = window.frappe.call({ method: "logout", callback: ra });
+			if (yc && typeof yc.fail === "function") yc.fail(ra); // hết phiên từ trước: vẫn ra trang đăng nhập
 		} else {
 			location.href = "/api/method/logout";
 		}
@@ -293,6 +295,17 @@ function checkStaleShell() {
 		document.body.appendChild(b);
 	}
 }
+
+// lib/api.js báo hết phiên → thanh trên đầu, KHÔNG tự chuyển trang: việc đang làm dở (đơn đã chọn…) còn trên màn để xem lại.
+window.addEventListener("vc:het-phien", () => {
+	if (document.getElementById("vc-het-phien")) return;
+	const b = document.createElement("div");
+	b.id = "vc-het-phien";
+	b.className = "vc-stale-banner";
+	b.textContent = "Phiên đăng nhập đã hết hạn — bấm vào đây để đăng nhập lại.";
+	b.onclick = () => (location.href = "/login?redirect-to=" + encodeURIComponent("/vc" + location.hash));
+	document.body.appendChild(b);
+});
 
 window.addEventListener("hashchange", render);
 window.addEventListener("load", () => {

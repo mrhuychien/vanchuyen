@@ -299,6 +299,9 @@ def main():
         " book_append_sheet() {} }, writeFile() {} } };\n"
         "const document = { getElementById: () => null, createElement: () => ({ style: {} }), head: { appendChild() {} } };\n"
         f"const DATA = {json.dumps(chuan, ensure_ascii=False)}; const SHEETS = [];\n"
+        # dieu-phoi.js gọi API qua lib/api.js (import bị cắt): cùng hợp đồng, qua frappe.call giả ở trên
+        "const call = (method, args) => new Promise((ok, loi) => window.frappe.call({ method, args,"
+        " callback: (r) => ok(r ? r.message : undefined), error: loi }));\n"
         + _strip(DIEU_PHOI)
         + "\n(async () => { allInvoices = DATA.map((o) => ({ name: o.name })); selectedInvoices = DATA.map((o) => o.name);"
           " await exportCombinedExcel('selected');"
