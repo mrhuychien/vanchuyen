@@ -11,7 +11,7 @@ Cấu hình site_config (bench set-config ...):
   gemini_api_key           (bắt buộc)  — khoá Google Generative Language API
   gemini_model             (mặc định gemini-2.5-flash)
   nhap_don_company         (mặc định 'Công ty cổ phần Hoàng Giang')
-  nhap_don_taxes_template  (mặc định 'VAT 8 - HGC')
+  nhap_don_taxes_template  (mặc định 'VAT 10') — tiêu đề hoặc tên đầy đủ của mẫu thuế bán hàng
   nhap_don_income_account  (mặc định '511 - Doanh thu bán hàng - HGC')
   nhap_don_cost_center     (mặc định 'Main - HGC')
 """
@@ -536,6 +536,27 @@ def _resolve_address(delivered_to, customer):
 
 
 # ── Tạo hoá đơn ──────────────────────────────────────────────────────────────
+def _mau_thue(company):
+	"""Tên mẫu thuế của đơn mới: "VAT 10", hoặc mẫu khai ở `nhap_don_taxes_template`.
+
+	ERPNext ghép đuôi công ty vào TÊN mẫu ("VAT 10 - HGC") nhưng trên màn hình chỉ
+	hiện TIÊU ĐỀ ("VAT 10"), nên khai kiểu nào cũng nhận: tra theo tên trước, không
+	có thì theo tiêu đề trong đúng công ty của đơn.
+	"""
+	ten = _cfg("nhap_don_taxes_template", "VAT 10")
+	if frappe.db.exists("Sales Taxes and Charges Template", ten):
+		return ten
+	mau = frappe.db.get_value(
+		"Sales Taxes and Charges Template", {"title": ten, "company": company, "disabled": 0}, "name"
+	)
+	if not mau:
+		frappe.throw(_(
+			"Chưa tạo được đơn: ERPNext không có mẫu thuế “{0}” đang bật của {1} "
+			"(Sales Taxes and Charges Template)."
+		).format(ten, company))
+	return mau
+
+
 @frappe.whitelist()
 def create_sales_invoice(header, items):
 	"""Tra cứu Item + giá rồi tạo Sales Invoice nháp (docstatus=0). Trả {name, missing, created}."""
@@ -623,18 +644,23 @@ def create_sales_invoice(header, items):
 		frappe.log_error(msg, "nhap_don: khong tra duoc ma")
 		frappe.throw(msg)
 
+	company = _cfg("nhap_don_company", "Công ty cổ phần Hoàng Giang")
 	doc = frappe.get_doc(
 		{
 			"doctype": "Sales Invoice",
 			"customer": customer,
-			"company": _cfg("nhap_don_company", "Công ty cổ phần Hoàng Giang"),
+			"company": company,
 			"posting_date": nowdate(),
 			"custom_po_": so_po,
 			"po_date": po_date,
-			"taxes_and_charges": _cfg("nhap_don_taxes_template", "VAT 8 - HGC"),
+			"taxes_and_charges": _mau_thue(company),
 			"items": si_items,
 		}
 	)
+	# Nạp dòng thuế của mẫu ngay. Chỉ gán tên mẫu thì ERPNext để bảng thuế TRỐNG
+	# (tiền thuế = 0) tới khi có người mở đơn bấm Lưu; ghi sổ thẳng từ danh sách
+	# là ra hóa đơn không thuế.
+	doc.append_taxes_from_master()
 	# Chỉ gán khi tra ra Address THẬT. Tra không ra thì để TRỐNG và trả cảnh báo
 	# — hóa đơn vẫn là bản NHÁP nên người dùng còn chọn tay được, đó là đúng lúc
 	# và đúng chỗ để sửa. Gán chuỗi thô vào ô Link là hoặc chết insert, hoặc ra

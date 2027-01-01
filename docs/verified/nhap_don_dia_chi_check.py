@@ -62,6 +62,8 @@ LINKS = []     # [{"parent": addr_docname, "link_name": customer}]
 SI = []        # [{"name","customer","custom_po_","docstatus"}]
 BARCODE = {}   # barcode -> ten Item
 INSERTED = []  # các doc đã insert
+MAU_THUE = []  # [{"name","title","company","disabled","rate"}] — mẫu thuế bán hàng
+HGC = "Công ty cổ phần Hoàng Giang"
 HAS_MT_STORE = [True]
 
 
@@ -107,6 +109,12 @@ class _Doc:
 
     def get(self, k, d=None):
         return self._d.get(k, d)
+
+    def append_taxes_from_master(self):
+        # accounts_controller.py — chép dòng thuế của mẫu vào đơn. `insert()`
+        # dưới đây KHÔNG tự chép, đúng như ERPNext để mặc định.
+        m = next(m for m in MAU_THUE if m["name"] == self._d["taxes_and_charges"])
+        self._d.setdefault("taxes", []).append({"rate": m["rate"]})
 
     def insert(self):
         # base_document.py:1070 — ô Link TRỐNG thì BỎ QUA fetch, im lặng.
@@ -198,6 +206,8 @@ def _stub_frappe():
         def exists(self, dt, flt=None):
             if dt == "Address":
                 return flt in ADDR
+            if dt == "Sales Taxes and Charges Template":
+                return any(m["name"] == flt for m in MAU_THUE)
             return False
 
         def table_exists(self, dt):
@@ -206,7 +216,10 @@ def _stub_frappe():
         def has_column(self, *a, **k):
             return True
 
-        def get_value(self, *a, **k):
+        def get_value(self, dt, flt=None, field="name", **k):
+            if dt == "Sales Taxes and Charges Template":
+                return next((m[field] for m in MAU_THUE
+                             if all(m[c] == v for c, v in flt.items())), None)
             return None
 
         def commit(self):
@@ -270,6 +283,13 @@ def _reset():
     BARCODE.clear()
     del INSERTED[:]
     HAS_MT_STORE[0] = True
+    MAU_THUE[:] = [_mau("VAT 8", 8), _mau("VAT 10", 10)]
+
+
+def _mau(title, rate, **khac):
+    """Mẫu thuế như ERPNext đặt tên: tiêu đề + đuôi công ty."""
+    return {"name": f"{title} - HGC", "title": title, "company": HGC,
+            "disabled": 0, "rate": rate, **khac}
 
 
 def main():
@@ -474,6 +494,49 @@ def main():
           not r.get("thieu_nguoi_mua") and not r.get("canh_bao_dia_chi"),
           f"{r.get('thieu_nguoi_mua')} / {r.get('canh_bao_dia_chi')}")
 
+    # ── 9b. Thuế của đơn mới ──────────────────────────────────────────
+    # ERPNext hiện TIÊU ĐỀ mẫu thuế ("VAT 10") còn tên thật có đuôi công ty
+    # ("VAT 10 - HGC"); gán nhầm là không đơn nào tạo được. Và gán tên mẫu thôi
+    # thì bảng thuế trống, tiền thuế bằng 0.
+    print("-" * 78)
+    print("── 9b. Đơn mới mang thuế 10%, có sẵn dòng thuế ─────────────────────")
+    import frappe
+
+    def tao(mau_co, cau_hinh=None):
+        _reset()
+        BARCODE["123"] = "SP-A"
+        MAU_THUE[:] = mau_co
+        frappe.conf.clear()
+        if cau_hinh:
+            frappe.conf["nhap_don_taxes_template"] = cau_hinh
+        try:
+            nd.create_sales_invoice(
+                {"customer": "Lotte Mart", "so_po": "PO-T"},
+                [{"itemId": "123", "qty": 1, "uom": "Thùng", "lookupType": "barcode"}])
+        except Throw as e:
+            return "THROW", str(e)
+        finally:
+            frappe.conf.clear()
+        d = INSERTED[-1]
+        return d["taxes_and_charges"], [t["rate"] for t in d.get("taxes") or []]
+
+    V8, V10 = _mau("VAT 8", 8), _mau("VAT 10", 10)
+    r = tao([V8, V10])
+    check("không cấu hình gì -> mẫu VAT 10, đúng MỘT dòng thuế 10%",
+          r == ("VAT 10 - HGC", [10]), str(r))
+    r = tao([V8, _mau("VAT 10", 10, name="VAT 10")])
+    check("site đặt tên mẫu trơn 'VAT 10' -> cũng nhận", r == ("VAT 10", [10]), str(r))
+    for ch in ("VAT 8", "VAT 8 - HGC"):
+        r = tao([V8, V10], ch)
+        check(f"site_config khai {ch!r} -> theo cấu hình", r == ("VAT 8 - HGC", [8]), str(r))
+    for nhan, mau_co in (
+            ("chưa có mẫu VAT 10", [V8]),
+            ("mẫu VAT 10 đang tắt", [V8, _mau("VAT 10", 10, disabled=1)]),
+            ("mẫu VAT 10 của công ty khác", [V8, _mau("VAT 10", 10, name="VAT 10 - ABC", company="ABC")])):
+        r = tao(mau_co)
+        check(f"{nhan} -> dừng, nêu tên mẫu, KHÔNG lấy mẫu khác thay",
+              r[0] == "THROW" and "VAT 10" in r[1] and not INSERTED, str(r)[:150])
+
     # ── 10. Không gộp pháp nhân khác nhau ─────────────────────────────
     # Hai dữ kiện đã xác minh: (1) MST lấy từ ĐỊA CHỈ, không từ Customer
     # (Fields.csv:79) nên gộp banner không đụng số thuế; (2) hệ thống có ĐÚNG
@@ -565,7 +628,7 @@ def main():
     print("=" * 78)
     if ok_all:
         print("KẾT QUẢ: ĐẠT — ô Địa chỉ chỉ nhận Address thật, mơ hồ thì hỏi người, "
-              "và không tạo hóa đơn thứ hai cho một phiếu.")
+              "không tạo hóa đơn thứ hai cho một phiếu, và đơn mới có sẵn thuế 10%.")
         return 0
     print("KẾT QUẢ: CÓ MỤC KHÔNG ĐẠT ❌")
     return 1
